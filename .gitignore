@@ -1,0 +1,10 @@
+# Secrets and local config
+.env
+.env.*
+config/profile.local.json
+secrets/
+*.key
+
+# Dependencies and OS junk
+node_modules/
+.DS_Store

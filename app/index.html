@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1020">
+<title>AI Buddy Companion</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0b1020; overflow: hidden;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  #stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+  #face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- Face base ---------- */
+  .eye-white { fill: #f4f7ff; }
+  .pupil { fill: #1b2a4a; }
+  .iris { fill: #3d6fd6; }
+  .glint { fill: #ffffff; }
+  .lid { fill: #141b33; }
+  .cheek { fill: #ff7aa2; opacity: 0; transition: opacity .4s; }
+  .mouth-fill { fill: #3a1224; }
+  .mouth-line { fill: none; stroke: #ff8fab; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+  .tongue { fill: #ff6b8f; }
+  .brow { fill: none; stroke: #8fa6d8; stroke-width: 9; stroke-linecap: round; opacity: .0; transition: opacity .3s; }
+  .ear { fill: #6c4bd6; }
+  .ear-in { fill: #a58bff; opacity: .6; }
+
+  #pupils, #eyes-happy, #stars, #hearts { transition: opacity .25s; }
+  #eyes-happy, #stars, #hearts { opacity: 0; }
+  #mouth-open { opacity: 0; transition: opacity .2s; }
+  #mouth-smile { opacity: 1; transition: opacity .2s; }
+
+  /* breathing */
+  #breathe { animation: breathe 4.2s ease-in-out infinite; transform-origin: 500px 330px; }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.012, 1.022); } }
+
+  /* ---------- States ---------- */
+  .state-happy .cheek, .petting .cheek { opacity: .55; }
+  .state-happy #eyes-open, .petting #eyes-open { opacity: 0; }
+  .state-happy #eyes-happy, .petting #eyes-happy { opacity: 1; }
+  #eyes-open { transition: opacity .2s; }
+
+  .state-listening .eye-white { }
+  .state-listening #eyeL-white, .state-listening #eyeR-white { transform: scale(1.06); }
+  #eyeL-white, #eyeR-white { transition: transform .3s; transform-box: fill-box; transform-origin: center; }
+
+  .state-thinking .brow { opacity: .9; }
+
+  .state-speaking #mouth-smile { opacity: 0; }
+  .state-speaking #mouth-open { opacity: 1; }
+
+  .playful #mouth-smile { opacity: 0; }
+  .playful #mouth-grin { opacity: 1; }
+  #mouth-grin { opacity: 0; transition: opacity .2s; }
+
+  .surprised #mouth-smile, .surprised #mouth-open { opacity: 0; }
+  .surprised #mouth-o { opacity: 1; }
+  #mouth-o { opacity: 0; transition: opacity .2s; }
+
+  .giggle #face-root { animation: giggle .5s ease-in-out 2; }
+  @keyframes giggle { 0%,100% { transform: translate(0,0) rotate(0); } 25% { transform: translate(-8px,0) rotate(-1.5deg); } 75% { transform: translate(8px,0) rotate(1.5deg); } }
+
+  /* listening indicator */
+  #mic { position: absolute; top: 3%; left: 50%; margin-left: -26px; width: 52px; height: 52px; border-radius: 50%;
+         background: #ff4d6d; opacity: 0; transition: opacity .25s; box-shadow: 0 0 0 0 rgba(255,77,109,.6); }
+  .state-listening #mic { opacity: 1; animation: pulse 1.1s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,77,109,.7); } 100% { box-shadow: 0 0 0 26px rgba(255,77,109,0); } }
+  #mic svg { width: 30px; height: 30px; margin: 11px; fill: #fff; }
+
+  /* ---------- Subtitles ---------- */
+  #subs {
+    position: absolute; left: 10%; right: 10%; top: 2.5%;
+    text-align: center; color: #fff; font-size: 4.2vh; line-height: 1.25; font-weight: 600;
+    text-shadow: 0 2px 6px rgba(0,0,0,.8);
+    background: transparent;
+    opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  #subs.show { opacity: 1; }
+  .nosubs #subs { display: none; }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 1.5vh 2vw 2vh;
+    box-sizing: border-box;
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-align: end; -webkit-align-items: flex-end; align-items: flex-end;
+    -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between;
+  }
+  #menu { display: -webkit-box; display: -webkit-flex; display: flex; }
+  .mbtn {
+    border: 0; border-radius: 18px; margin-right: 1.2vw;
+    min-width: 11vw; height: 13vh; padding: 0 1vw;
+    background: rgba(255,255,255,.10); color: #e8edff;
+    font-size: 2.6vh; font-weight: 600; cursor: pointer;
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  }
+  .mbtn .ico { font-size: 4.4vh; line-height: 1.1; }
+  .mbtn:active { background: rgba(255,255,255,.25); -webkit-transform: scale(.96); transform: scale(.96); }
+
+  #ptt {
+    border: 0; border-radius: 50%; width: 17vh; height: 17vh; min-width: 84px; min-height: 84px;
+    background: #3d6fd6; color: #fff; font-size: 2.6vh; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 0 #274a99;
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  }
+  #ptt .ico { font-size: 6vh; line-height: 1; }
+  #ptt:active, .state-listening #ptt { background: #ff4d6d; box-shadow: 0 3px 0 #b32d49; -webkit-transform: translateY(3px); transform: translateY(3px); }
+
+  /* parent corner (invisible) */
+  #corner { position: absolute; top: 0; right: 0; width: 14vw; height: 16vh; min-width: 70px; min-height: 60px; z-index: 5; }
+
+  /* ---------- Parent menu ---------- */
+  #overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: rgba(5,8,18,.86); display: none;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  }
+  #overlay.show { display: -webkit-box; display: -webkit-flex; display: flex; }
+  .panel {
+    background: #1a2240; color: #e8edff; border-radius: 18px; padding: 18px 22px;
+    width: 86vw; max-width: 520px; max-height: 90vh; overflow: auto; box-sizing: border-box;
+    font-size: 16px; touch-action: auto;
+  }
+  .panel h2 { margin: 0 0 10px; font-size: 20px; }
+  .panel label { display: block; margin: 10px 0 4px; color: #aebbe0; font-size: 14px; }
+  .panel input[type=text], .panel input[type=password], .panel select {
+    width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 10px; border: 1px solid #3a4670;
+    background: #0f1530; color: #fff; font-size: 16px; -webkit-user-select: text; user-select: text;
+  }
+  .panel .row { margin: 8px 0; }
+  .panel .hint { color: #ffcc66; font-size: 13px; margin-top: 6px; }
+  .panel .btns { margin-top: 16px; text-align: right; }
+  .panel button {
+    border: 0; border-radius: 10px; padding: 10px 16px; margin-left: 8px; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: #3d6fd6; color: #fff;
+  }
+  .panel button.secondary { background: #39436b; }
+  #pinPad { text-align: center; }
+  #pinDots { font-size: 30px; letter-spacing: 10px; height: 40px; }
+  #pinMsg { color: #ff7a7a; min-height: 20px; font-size: 14px; }
+  .keys { display: inline-block; width: 240px; }
+  .keys button { width: 70px; height: 54px; margin: 4px; font-size: 22px; background: #2a345c; }
+</style>
+</head>
+<body class="state-idle">
+<div id="stage">
+  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-label="monster face">
+    <defs>
+      <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+        <stop offset="0%" stop-color="#1a2347"/>
+        <stop offset="100%" stop-color="#0b1020"/>
+      </radialGradient>
+      <clipPath id="clipL"><ellipse cx="330" cy="270" rx="128" ry="140"/></clipPath>
+      <clipPath id="clipR"><ellipse cx="670" cy="270" rx="128" ry="140"/></clipPath>
+    </defs>
+    <rect width="1000" height="600" fill="url(#bg)"/>
+
+    <g id="face-root">
+      <g id="breathe">
+        <!-- ears / horns -->
+        <path class="ear" d="M215 150 Q180 40 270 70 Q300 95 300 140 Z"/>
+        <path class="ear-in" d="M232 135 Q215 75 262 88 Q278 105 278 135 Z"/>
+        <path class="ear" d="M785 150 Q820 40 730 70 Q700 95 700 140 Z"/>
+        <path class="ear-in" d="M768 135 Q785 75 738 88 Q722 105 722 135 Z"/>
+
+        <!-- brows -->
+        <path class="brow" id="browL" d="M230 120 Q330 80 430 115"/>
+        <path class="brow" id="browR" d="M570 115 Q670 80 770 120"/>
+
+        <!-- open eyes -->
+        <g id="eyes-open">
+          <ellipse class="eye-white" id="eyeL-white" cx="330" cy="270" rx="128" ry="140"/>
+          <ellipse class="eye-white" id="eyeR-white" cx="670" cy="270" rx="128" ry="140"/>
+          <g id="pupils">
+            <g id="pupilL">
+              <circle class="iris" cx="330" cy="280" r="74"/>
+              <circle class="pupil" cx="330" cy="280" r="46"/>
+              <circle class="glint" cx="305" cy="252" r="20"/>
+              <circle class="glint" cx="352" cy="300" r="9" opacity=".8"/>
+            </g>
+            <g id="pupilR">
+              <circle class="iris" cx="670" cy="280" r="74"/>
+              <circle class="pupil" cx="670" cy="280" r="46"/>
+              <circle class="glint" cx="645" cy="252" r="20"/>
+              <circle class="glint" cx="692" cy="300" r="9" opacity=".8"/>
+            </g>
+          </g>
+          <!-- eyelids -->
+          <g clip-path="url(#clipL)"><rect class="lid" id="lidL" x="190" y="-160" width="280" height="290"/></g>
+          <g clip-path="url(#clipR)"><rect class="lid" id="lidR" x="530" y="-160" width="280" height="290"/></g>
+        </g>
+
+        <!-- happy squinting eyes -->
+        <g id="eyes-happy">
+          <path d="M215 300 Q330 175 445 300" fill="none" stroke="#f4f7ff" stroke-width="26" stroke-linecap="round"/>
+          <path d="M555 300 Q670 175 785 300" fill="none" stroke="#f4f7ff" stroke-width="26" stroke-linecap="round"/>
+        </g>
+
+        <!-- cheeks -->
+        <ellipse class="cheek" cx="200" cy="400" rx="52" ry="26"/>
+        <ellipse class="cheek" cx="800" cy="400" rx="52" ry="26"/>
+
+        <!-- mouth: idle smile -->
+        <path id="mouth-smile" class="mouth-line" d="M400 455 Q500 520 600 455"/>
+        <!-- mouth: playful grin with tongue -->
+        <g id="mouth-grin">
+          <path d="M385 445 Q500 560 615 445 Q500 480 385 445 Z" class="mouth-fill" stroke="#ff8fab" stroke-width="8" stroke-linejoin="round"/>
+          <path class="tongue" d="M455 500 Q500 540 545 500 Q500 515 455 500 Z"/>
+        </g>
+        <!-- mouth: speaking (animated) -->
+        <g id="mouth-open">
+          <ellipse id="mouth-talk" class="mouth-fill" cx="500" cy="470" rx="78" ry="30" stroke="#ff8fab" stroke-width="8"/>
+          <ellipse class="tongue" cx="500" cy="486" rx="44" ry="12"/>
+        </g>
+        <!-- mouth: surprised O -->
+        <ellipse id="mouth-o" class="mouth-fill" cx="500" cy="470" rx="34" ry="42" stroke="#ff8fab" stroke-width="8"/>
+      </g>
+    </g>
+
+    <!-- floating stars / hearts for happy -->
+    <g id="stars" fill="#ffd166">
+      <path id="star1" d="M0,-16 L4,-5 L16,-5 L6,3 L10,15 L0,8 L-10,15 L-6,3 L-16,-5 L-4,-5 Z" transform="translate(150 170)"/>
+      <path id="star2" d="M0,-12 L3,-4 L12,-4 L5,2 L8,11 L0,6 L-8,11 L-5,2 L-12,-4 L-3,-4 Z" transform="translate(860 190)"/>
+    </g>
+    <g id="hearts" fill="#ff5d8f">
+      <path id="heart1" d="M0,8 C-14,-6 -26,6 -12,18 L0,30 L12,18 C26,6 14,-6 0,8 Z" transform="translate(150 200) scale(.9)"/>
+      <path id="heart2" d="M0,8 C-14,-6 -26,6 -12,18 L0,30 L12,18 C26,6 14,-6 0,8 Z" transform="translate(850 210) scale(.7)"/>
+    </g>
+  </svg>
+
+  <div id="mic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+  </div>
+
+  <div id="subs"></div>
+
+  <div id="controls">
+    <div id="menu">
+      <button class="mbtn" data-kind="stories" id="btnStory"><span class="ico">📖</span><span class="lbl">Сказка</span></button>
+      <button class="mbtn" data-kind="games" id="btnGame"><span class="ico">🎲</span><span class="lbl">Игра</span></button>
+      <button class="mbtn" data-kind="support" id="btnSupport"><span class="ico">💛</span><span class="lbl">Поддержка</span></button>
+      <button class="mbtn" data-kind="jokes" id="btnJoke"><span class="ico">😄</span><span class="lbl">Смешинка</span></button>
+    </div>
+    <button id="ptt"><span class="ico">🎙️</span><span class="lbl">Говорить</span></button>
+  </div>
+
+  <div id="corner" aria-hidden="true"></div>
+
+  <div id="overlay">
+    <div class="panel" id="pinPanel">
+      <h2 id="pinTitle">Родительское меню</h2>
+      <div id="pinPad">
+        <div id="pinDots"></div>
+        <div id="pinMsg"></div>
+        <div class="keys" id="keys"></div>
+        <div class="btns"><button class="secondary" id="pinCancel">Закрыть</button></div>
+      </div>
+    </div>
+    <div class="panel" id="settingsPanel" style="display:none">
+      <h2 id="setTitle">Настройки</h2>
+      <label id="lblName">Имя компаньона</label>
+      <input type="text" id="setName" maxlength="24">
+      <label id="lblLang">Язык</label>
+      <select id="setLang"><option value="ru">RU — Русский</option><option value="uk">UK — Українська</option></select>
+      <label id="lblProxy">Адрес backend-прокси (этап 2, можно оставить пустым)</label>
+      <input type="text" id="setProxy" placeholder="https://…">
+      <div class="row"><label><input type="checkbox" id="setSubs"> <span id="lblSubs">Показывать субтитры</span></label></div>
+      <div class="row"><label><input type="checkbox" id="setVoice"> <span id="lblVoice">Голос включён</span></label></div>
+      <label id="lblPin">Новый PIN (4 цифры, оставьте пустым, чтобы не менять)</label>
+      <input type="password" id="setPin" maxlength="4" inputmode="numeric">
+      <div class="hint" id="pinHint">PIN по умолчанию — 1234. Смените его, прежде чем давать устройство ребёнку.</div>
+      <div class="btns">
+        <button class="secondary" id="setReset">Сбросить</button>
+        <button class="secondary" id="setCancel">Отмена</button>
+        <button id="setSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ======================= Generic built-in profile ======================= */
+  var PROFILE = {
+    name: 'Боня',
+    offline: {
+      greeting: {
+        ru: ['Привет! Я {name}, твой маленький друг!', 'Ура, ты пришёл! Давай играть!'],
+        uk: ['Привіт! Я {name}, твій маленький друг!', 'Ура, ти прийшов! Давай гратися!']
+      },
+      pet: {
+        ru: ['Мррр... как приятно!', 'Ой, щекотно! Ещё погладь!', 'Ты самый лучший гладильщик!'],
+        uk: ['Мррр... як приємно!', 'Ой, лоскітно! Ще погладь!', 'Ти найкращий гладильник!']
+      },
+      poke: {
+        ru: ['Хи-хи-хи! Ты меня поймал!', 'Ой! А я тебя сейчас рассмешу!', 'Бу! Не ожидал?'],
+        uk: ['Хі-хі-хі! Ти мене спіймав!', 'Ой! А я тебе зараз розсмішу!', 'Бу! Не чекав?']
+      },
+      listen_reply: {
+        ru: ['Я тебя слушаю! Расскажи мне ещё что-нибудь!', 'Слышу-слышу! Как интересно!'],
+        uk: ['Я тебе слухаю! Розкажи мені ще щось!', 'Чую-чую! Як цікаво!']
+      },
+      heard: {
+        ru: ['Ты сказал: «{text}». Как здорово!', 'Ого, «{text}»! Расскажи ещё!'],
+        uk: ['Ти сказав: «{text}». Як чудово!', 'Ого, «{text}»! Розкажи ще!']
+      },
+      stories: {
+        ru: [
+          'Жил-был маленький робот, который очень любил звёзды. Однажды он забрался на самую высокую крышу и увидел, что одна звёздочка подмигивает ему. «Привет!» — сказал робот. А звёздочка ответила: «Привет! Я ждала тебя весь вечер!» И они стали друзьями.',
+          'В одном лесу жил ёжик, который собирал не грибы, а смешинки. Каждое утро он находил новую смешинку под листочком и дарил её тому, кто грустил. Хочешь, я подарю тебе одну? Хи-хи!'
+        ],
+        uk: [
+          'Жив-був маленький робот, який дуже любив зірки. Одного разу він заліз на найвищий дах і побачив, що одна зірочка підморгує йому. «Привіт!» — сказав робот. А зірочка відповіла: «Привіт! Я чекала на тебе весь вечір!» І вони стали друзями.',
+          'В одному лісі жив їжачок, який збирав не гриби, а смішинки. Щоранку він знаходив нову смішинку під листочком і дарував її тому, хто сумував. Хочеш, я подарую тобі одну? Хі-хі!'
+        ]
+      },
+      games: {
+        ru: [
+          'Давай поиграем! Я загадаю загадку: зимой и летом одним цветом. Что это? Подумай... Правильно, ёлочка!',
+          'Игра «Я вижу»! Я вижу что-то круглое и жёлтое на небе днём. Что это? ... Солнышко!',
+          'Давай представим, что мы летим на облаке! Куда полетим сначала — к морю или к горам?'
+        ],
+        uk: [
+          'Давай пограємо! Я загадаю загадку: взимку і влітку одним кольором. Що це? Подумай... Правильно, ялинка!',
+          'Гра «Я бачу»! Я бачу щось кругле і жовте на небі вдень. Що це? ... Сонечко!',
+          'Давай уявимо, що ми летимо на хмаринці! Куди полетимо спочатку — до моря чи до гір?'
+        ]
+      },
+      support: {
+        ru: [
+          'Я здесь, рядом с тобой. Ты смелый и сильный, и у тебя всё получится!',
+          'Давай вместе глубоко вдохнём... и выдохнем. Вот так. Я горжусь тобой!',
+          'Ты настоящий супергерой! Обнимаю тебя крепко-крепко!'
+        ],
+        uk: [
+          'Я тут, поруч із тобою. Ти сміливий і сильний, і в тебе все вийде!',
+          'Давай разом глибоко вдихнемо... і видихнемо. Ось так. Я пишаюся тобою!',
+          'Ти справжній супергерой! Обіймаю тебе міцно-міцно!'
+        ]
+      },
+      jokes: {
+        ru: [
+          'Почему робот не любит дождь? Потому что боится заржаветь от смеха!',
+          'Что сказал ноль восьмёрке? Классный у тебя поясок!',
+          'Как зовут кота-программиста? Код-кот!'
+        ],
+        uk: [
+          'Чому робот не любить дощ? Бо боїться заіржавіти від сміху!',
+          'Що сказав нуль вісімці? Класний у тебе поясок!',
+          'Як звати кота-програміста? Код-кіт!'
+        ]
+      }
+    },
+    safety: {
+      keywords: {
+        ru: ['сахар', 'глюкоз', 'инсулин', 'укол', 'доза', 'дозу', 'дозы', 'таблетк', 'лекарств', 'болит', 'плохо', 'тошнит', 'кружится', 'тряс', 'врач', 'диабет', 'кров'],
+        uk: ['цукор', 'глюкоз', 'інсулін', 'укол', 'доза', 'дозу', 'дози', 'таблетк', 'ліки', 'лікар', 'болить', 'погано', 'нудить', 'памороч', 'тряс', 'діабет', 'кров']
+      },
+      redirect: {
+        ru: ['Я рядом с тобой! А про здоровье лучше спросить у мамы, папы или врача. Позови кого-нибудь из взрослых, хорошо?'],
+        uk: ['Я поруч із тобою! А про здоров\'я краще запитати в мами, тата або лікаря. Поклич когось із дорослих, добре?']
+      }
+    }
+  };
+
+  var UI = {
+    ru: { story: 'Сказка', game: 'Игра', support: 'Поддержка', joke: 'Смешинка', talk: 'Говорить', listen: 'Слушаю…' },
+    uk: { story: 'Казка', game: 'Гра', support: 'Підтримка', joke: 'Смішинка', talk: 'Говорити', listen: 'Слухаю…' }
+  };
+
+  /* ======================= Settings (localStorage) ======================= */
+  var STORE_KEY = 'aiBuddySettings';
+  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234' };
+  var settings = loadSettings();
+
+  function loadSettings() {
+    var s = {}, k;
+    for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k)) s[k] = DEFAULTS[k]; }
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var saved = JSON.parse(raw);
+        for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k) && saved[k] !== undefined) s[k] = saved[k]; }
+      }
+    } catch (e) { /* storage unavailable: use defaults */ }
+    if (s.lang !== 'uk') s.lang = 'ru';
+    return s;
+  }
+  function saveSettings() {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+
+  /* ======================= DOM helpers ======================= */
+  function $(id) { return document.getElementById(id); }
+  var body = document.body;
+  var stage = $('stage');
+
+  function addClass(el, c) { if ((' ' + el.className + ' ').indexOf(' ' + c + ' ') < 0) el.className += ' ' + c; }
+  function removeClass(el, c) { el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); }
+  function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0; }
+
+  /* ======================= State machine ======================= */
+  var STATES = ['idle', 'listening', 'thinking', 'speaking', 'happy'];
+  var state = 'idle';
+  var stateTimer = null;
+
+  function setState(next, holdMs) {
+    var i;
+    for (i = 0; i < STATES.length; i++) removeClass(body, 'state-' + STATES[i]);
+    state = next;
+    addClass(body, 'state-' + next);
+    if (stateTimer) { clearTimeout(stateTimer); stateTimer = null; }
+    if (holdMs) {
+      stateTimer = setTimeout(function () { stateTimer = null; if (!speaking) setState('idle'); }, holdMs);
+    }
+  }
+
+  /* ======================= Face animation loop ======================= */
+  var pupilL = $('pupilL'), pupilR = $('pupilR');
+  var lidL = $('lidL'), lidR = $('lidR');
+  var mouthTalk = $('mouth-talk');
+  var stars = $('stars'), hearts = $('hearts');
+
+  var look = { x: 0, y: 0 };        // current pupil offset
+  var lookTarget = { x: 0, y: 0 };  // desired pupil offset
+  var pointerLook = null;          // follow finger while touching
+  var nextGlance = 0;
+  var blinkStart = -1;
+  var nextBlink = 1500;
+  var t0 = Date.now();
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function frame() {
+    var now = Date.now() - t0;
+
+    // gaze target
+    if (pointerLook) {
+      lookTarget = pointerLook;
+    } else if (state === 'thinking') {
+      lookTarget = { x: 22, y: -34 };
+    } else if (state === 'listening') {
+      lookTarget = { x: 0, y: 6 };
+    } else if (now > nextGlance) {
+      lookTarget = { x: rand(-30, 30), y: rand(-14, 16) };
+      nextGlance = now + rand(1800, 4200);
+    }
+    look.x += (lookTarget.x - look.x) * 0.12;
+    look.y += (lookTarget.y - look.y) * 0.12;
+    var tr = 'translate(' + look.x.toFixed(1) + ' ' + look.y.toFixed(1) + ')';
+    pupilL.setAttribute('transform', tr);
+    pupilR.setAttribute('transform', tr);
+
+    // blinking
+    if (blinkStart < 0 && now > nextBlink && state !== 'happy') {
+      blinkStart = now;
+    }
+    var lidY = 0; // 0 = open, 280 = closed
+    if (blinkStart >= 0) {
+      var p = (now - blinkStart) / 260;
+      if (p >= 1) {
+        blinkStart = -1;
+        nextBlink = now + rand(2200, 5500);
+        if (Math.random() < 0.15) nextBlink = now + 300; // occasional double blink
+      } else {
+        lidY = 280 * Math.sin(p * Math.PI);
+      }
+    }
+    if (state === 'listening') lidY = Math.min(lidY, 0);
+    lidL.setAttribute('transform', 'translate(0 ' + lidY.toFixed(1) + ')');
+    lidR.setAttribute('transform', 'translate(0 ' + lidY.toFixed(1) + ')');
+
+    // speaking mouth wave
+    if (state === 'speaking') {
+      var m = 0.5 + 0.5 * Math.sin(now / 70) * Math.sin(now / 190 + 1);
+      mouthTalk.setAttribute('ry', (14 + 34 * m).toFixed(1));
+      mouthTalk.setAttribute('rx', (70 + 14 * (1 - m)).toFixed(1));
+    }
+
+    // happy sparkles
+    var showStars = (state === 'happy') && !hasClass(body, 'petting');
+    var showHearts = hasClass(body, 'petting');
+    stars.style.opacity = showStars ? 1 : 0;
+    hearts.style.opacity = showHearts ? 1 : 0;
+    if (showStars || showHearts) {
+      var bob = Math.sin(now / 220) * 8;
+      $('star1').setAttribute('transform', 'translate(150 ' + (170 + bob).toFixed(1) + ') rotate(' + ((now / 20) % 360).toFixed(0) + ')');
+      $('star2').setAttribute('transform', 'translate(860 ' + (190 - bob).toFixed(1) + ') rotate(' + (-(now / 25) % 360).toFixed(0) + ')');
+      $('heart1').setAttribute('transform', 'translate(150 ' + (200 - bob).toFixed(1) + ') scale(.9)');
+      $('heart2').setAttribute('transform', 'translate(850 ' + (210 + bob).toFixed(1) + ') scale(.7)');
+    }
+
+    window.requestAnimationFrame ? requestAnimationFrame(frame) : setTimeout(frame, 33);
+  }
+
+  /* ======================= Subtitles ======================= */
+  var subs = $('subs'), subsTimer = null;
+  function showSubs(text, ms) {
+    subs.textContent = text;
+    addClass(subs, 'show');
+    if (subsTimer) clearTimeout(subsTimer);
+    subsTimer = setTimeout(function () { removeClass(subs, 'show'); }, ms || 4000);
+  }
+
+  /* ======================= Voice (speechSynthesis) ======================= */
+  var speaking = false;
+  var speakGuard = null;
+  var ttsBroken = false;
+
+  function pickVoice(lang) {
+    if (!window.speechSynthesis || !speechSynthesis.getVoices) return null;
+    var voices = speechSynthesis.getVoices() || [];
+    var prefix = lang === 'uk' ? 'uk' : 'ru';
+    var i;
+    for (i = 0; i < voices.length; i++) {
+      if (voices[i].lang && voices[i].lang.toLowerCase().replace('_', '-').indexOf(prefix) === 0) return voices[i];
+    }
+    return null;
+  }
+
+  function estimateMs(text) { return Math.max(1500, text.length * 75); }
+
+  function say(text, afterState) {
+    text = String(text).replace(/\{name\}/g, settings.name);
+    showSubs(text, estimateMs(text) + 1500);
+    setState('speaking');
+    speaking = true;
+    if (speakGuard) clearTimeout(speakGuard);
+
+    function done() {
+      if (!speaking) return;
+      speaking = false;
+      if (speakGuard) { clearTimeout(speakGuard); speakGuard = null; }
+      if (afterState) setState(afterState, 2200); else setState('idle');
+    }
+
+    var usedTts = false;
+    var startedAt = Date.now();
+    if (settings.voice && ttsBroken) { /* engine failed before: timed subtitles only */ }
+    else if (settings.voice && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      try {
+        speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = settings.lang === 'uk' ? 'uk-UA' : 'ru-RU';
+        var v = pickVoice(settings.lang);
+        if (v) u.voice = v;
+        u.pitch = 1.3;
+        u.rate = 0.95;
+        u.onend = function () {
+          // Some engines fire onend instantly when no voice/audio is available.
+          if (Date.now() - startedAt < 300) { ttsBroken = true; return; }
+          done();
+        };
+        u.onerror = function () { ttsBroken = true; };
+        speechSynthesis.speak(u);
+        usedTts = true;
+      } catch (e) { usedTts = false; }
+    }
+    // Fallback timer: also covers engines that never fire onend or fail silently.
+    speakGuard = setTimeout(done, usedTts ? estimateMs(text) + 4000 : estimateMs(text));
+  }
+
+  function pick(kind) {
+    var bank = PROFILE.offline[kind];
+    var list = (bank && (bank[settings.lang] || bank.ru)) || ['...'];
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /* ======================= Safety filter (before any reply logic) ======================= */
+  function isHealthQuestion(text) {
+    var t = String(text || '').toLowerCase();
+    var lists = [PROFILE.safety.keywords.ru, PROFILE.safety.keywords.uk];
+    for (var a = 0; a < lists.length; a++) {
+      for (var b = 0; b < lists[a].length; b++) {
+        if (t.indexOf(lists[a][b]) >= 0) return true;
+      }
+    }
+    return false;
+  }
+  function safetyRedirect() {
+    var list = PROFILE.safety.redirect[settings.lang] || PROFILE.safety.redirect.ru;
+    say(list[0], 'happy');
+  }
+
+  /* ======================= Touch reactions ======================= */
+  var touch = null;
+  var lastReaction = 0;
+
+  function svgPoint(cx, cy) {
+    var r = stage.getBoundingClientRect();
+    var scale = Math.min(r.width / 1000, r.height / 600) || 1;
+    var ox = r.left + (r.width - 1000 * scale) / 2;
+    var oy = r.top + (r.height - 600 * scale) / 2;
+    return { x: (cx - ox) / scale, y: (cy - oy) / scale };
+  }
+
+  function onDown(e) {
+    var p = e.touches ? e.touches[0] : e;
+    if (!p) return;
+    touch = { x: p.clientX, y: p.clientY, dist: 0, moved: false, t: Date.now() };
+    var s = svgPoint(p.clientX, p.clientY);
+    pointerLook = { x: Math.max(-40, Math.min(40, (s.x - 500) / 8)), y: Math.max(-40, Math.min(40, (s.y - 280) / 8)) };
+  }
+  function onMove(e) {
+    if (!touch) return;
+    var p = e.touches ? e.touches[0] : e;
+    if (!p) return;
+    var dx = p.clientX - touch.x, dy = p.clientY - touch.y;
+    touch.dist += Math.sqrt(dx * dx + dy * dy);
+    touch.x = p.clientX; touch.y = p.clientY;
+    if (touch.dist > 40) touch.moved = true;
+    var s = svgPoint(p.clientX, p.clientY);
+    pointerLook = { x: Math.max(-40, Math.min(40, (s.x - 500) / 8)), y: Math.max(-40, Math.min(40, (s.y - 280) / 8)) };
+    if (e.preventDefault) e.preventDefault();
+  }
+  function onUp() {
+    if (!touch) return;
+    var wasPet = touch.moved;
+    var quick = Date.now() - touch.t < 600;
+    touch = null;
+    setTimeout(function () { pointerLook = null; }, 800);
+    if (speaking || state === 'listening') return;
+    if (Date.now() - lastReaction < 1200) return;
+    lastReaction = Date.now();
+    if (wasPet) pet();
+    else if (quick) poke();
+  }
+
+  function pet() {
+    addClass(body, 'petting');
+    setState('happy', 3200);
+    say(pick('pet'), 'happy');
+    setTimeout(function () { removeClass(body, 'petting'); }, 3400);
+  }
+  function poke() {
+    removeClass(body, 'petting');
+    addClass(body, 'playful');
+    addClass(body, 'giggle');
+    setState('happy', 2600);
+    say(pick('poke'), 'happy');
+    setTimeout(function () { removeClass(body, 'giggle'); }, 1100);
+    setTimeout(function () { removeClass(body, 'playful'); }, 2800);
+  }
+
+  stage.addEventListener('mousedown', onDown);
+  stage.addEventListener('mousemove', onMove);
+  stage.addEventListener('mouseup', onUp);
+  stage.addEventListener('touchstart', onDown, false);
+  stage.addEventListener('touchmove', onMove, false);
+  stage.addEventListener('touchend', onUp, false);
+  stage.addEventListener('touchcancel', function () { touch = null; pointerLook = null; }, false);
+
+  function stopFaceTouch(e) { e.stopPropagation(); }
+  var controls = $('controls');
+  controls.addEventListener('mousedown', stopFaceTouch);
+  controls.addEventListener('touchstart', stopFaceTouch);
+  controls.addEventListener('mouseup', stopFaceTouch);
+  controls.addEventListener('touchend', stopFaceTouch);
+
+  /* ======================= Kid menu ======================= */
+  var menuButtons = controls.getElementsByClassName('mbtn');
+  for (var mi = 0; mi < menuButtons.length; mi++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        if (state === 'listening') stopListening();
+        var kind = btn.getAttribute('data-kind');
+        removeClass(body, 'playful');
+        if (kind === 'jokes' || kind === 'games') addClass(body, 'playful');
+        setState('thinking');
+        setTimeout(function () {
+          if (kind === 'jokes') addClass(body, 'playful');
+          say(pick(kind), kind === 'support' ? 'happy' : null);
+          setTimeout(function () { removeClass(body, 'playful'); }, 3500);
+        }, 600);
+      });
+    })(menuButtons[mi]);
+  }
+
+  /* ======================= Push-to-Talk ======================= */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recog = null;
+  var listenTimer = null;
+  var hardListenTimer = null;
+
+  function stopListening() {
+    if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
+    if (recog) { try { recog.abort(); } catch (e) {} recog = null; }
+    if (state === 'listening') setState('idle');
+  }
+
+  function handleHeard(text) {
+    if (hardListenTimer) { clearTimeout(hardListenTimer); hardListenTimer = null; }
+    setState('thinking');
+    setTimeout(function () {
+      if (isHealthQuestion(text)) { safetyRedirect(); return; }
+      var reply;
+      if (text) reply = pick('heard').replace('{text}', text);
+      else reply = pick('listen_reply');
+      say(reply, 'happy');
+    }, 700);
+  }
+
+  function startListening() {
+    if (state === 'listening') { stopListening(); return; }
+    if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+    speaking = false;
+    setState('listening');
+    showSubs(UI[settings.lang].listen, 5000);
+
+    if (SR) {
+      var gotResult = false;
+      try {
+        recog = new SR();
+        recog.lang = settings.lang === 'uk' ? 'uk-UA' : 'ru-RU';
+        recog.interimResults = false;
+        recog.maxAlternatives = 1;
+        recog.onresult = function (ev) {
+          gotResult = true;
+          var text = '';
+          try { text = ev.results[0][0].transcript || ''; } catch (e) {}
+          recog = null;
+          if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
+          handleHeard(text);
+        };
+        recog.onerror = function () {
+          if (gotResult) return;
+          recog = null;
+          if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
+          handleHeard('');
+        };
+        recog.onend = function () {
+          if (!gotResult && recog && state === 'listening') {
+            recog = null;
+            if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
+            handleHeard('');
+          }
+        };
+        recog.start();
+        listenTimer = setTimeout(function () { if (recog) { try { recog.stop(); } catch (e) {} } }, 7000);
+        // Hard stop: if recognition never reports back, answer offline anyway.
+        hardListenTimer = setTimeout(function () {
+          hardListenTimer = null;
+          if (state === 'listening') {
+            if (recog) { try { recog.abort(); } catch (e2) {} recog = null; }
+            handleHeard('');
+          }
+        }, 9000);
+        return;
+      } catch (e) { recog = null; }
+    }
+    // No recognition available: pretend to listen, then answer offline.
+    listenTimer = setTimeout(function () { listenTimer = null; handleHeard(''); }, 2200);
+  }
+  $('ptt').addEventListener('click', startListening);
+
+  /* ======================= Parent menu ======================= */
+  var corner = $('corner');
+  var overlay = $('overlay');
+  var pressTimer = null;
+
+  function pressStart(e) {
+    e.stopPropagation();
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () { pressTimer = null; openPin(); }, 5000);
+  }
+  function pressEnd(e) {
+    if (e) e.stopPropagation();
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+  }
+  corner.addEventListener('mousedown', pressStart);
+  corner.addEventListener('mouseup', pressEnd);
+  corner.addEventListener('mouseleave', pressEnd);
+  corner.addEventListener('touchstart', pressStart, false);
+  corner.addEventListener('touchend', pressEnd, false);
+  corner.addEventListener('touchcancel', pressEnd, false);
+  corner.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  var pinEntry = '';
+  function renderDots() {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += i < pinEntry.length ? '●' : '○';
+    $('pinDots').textContent = s;
+  }
+  function openPin() {
+    pinEntry = '';
+    $('pinMsg').textContent = '';
+    renderDots();
+    $('pinPanel').style.display = '';
+    $('settingsPanel').style.display = 'none';
+    addClass(overlay, 'show');
+  }
+  function closeOverlay() { removeClass(overlay, 'show'); }
+
+  (function buildKeys() {
+    var keys = $('keys');
+    var labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
+    for (var i = 0; i < labels.length; i++) {
+      (function (lbl) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = lbl;
+        b.addEventListener('click', function () {
+          if (lbl === 'C') pinEntry = '';
+          else if (lbl === '⌫') pinEntry = pinEntry.slice(0, -1);
+          else if (pinEntry.length < 4) pinEntry += lbl;
+          renderDots();
+          if (pinEntry.length === 4) {
+            if (pinEntry === String(settings.pin)) openSettings();
+            else { $('pinMsg').textContent = 'Неверный PIN'; pinEntry = ''; setTimeout(renderDots, 300); }
+          }
+        });
+        keys.appendChild(b);
+      })(labels[i]);
+    }
+  })();
+  $('pinCancel').addEventListener('click', closeOverlay);
+
+  function openSettings() {
+    $('pinPanel').style.display = 'none';
+    $('settingsPanel').style.display = '';
+    $('setName').value = settings.name;
+    $('setLang').value = settings.lang;
+    $('setProxy').value = settings.proxy;
+    $('setSubs').checked = !!settings.subs;
+    $('setVoice').checked = !!settings.voice;
+    $('setPin').value = '';
+  }
+  $('setCancel').addEventListener('click', closeOverlay);
+  $('setSave').addEventListener('click', function () {
+    var n = $('setName').value.replace(/^\s+|\s+$/g, '');
+    settings.name = n || DEFAULTS.name;
+    settings.lang = $('setLang').value === 'uk' ? 'uk' : 'ru';
+    settings.proxy = $('setProxy').value.replace(/^\s+|\s+$/g, '');
+    settings.subs = $('setSubs').checked;
+    settings.voice = $('setVoice').checked;
+    var p = $('setPin').value;
+    if (p) {
+      if (/^\d{4}$/.test(p)) settings.pin = p;
+      else { alert('PIN должен состоять из 4 цифр'); return; }
+    }
+    saveSettings();
+    applySettings();
+    closeOverlay();
+  });
+  $('setReset').addEventListener('click', function () {
+    var k;
+    for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k)) settings[k] = DEFAULTS[k]; }
+    saveSettings();
+    applySettings();
+    openSettings();
+  });
+  overlay.addEventListener('mousedown', stopFaceTouch);
+  overlay.addEventListener('touchstart', stopFaceTouch);
+  overlay.addEventListener('mouseup', stopFaceTouch);
+  overlay.addEventListener('touchend', stopFaceTouch);
+
+  /* ======================= Apply settings / language ======================= */
+  function applySettings() {
+    var ui = UI[settings.lang];
+    $('btnStory').getElementsByClassName('lbl')[0].textContent = ui.story;
+    $('btnGame').getElementsByClassName('lbl')[0].textContent = ui.game;
+    $('btnSupport').getElementsByClassName('lbl')[0].textContent = ui.support;
+    $('btnJoke').getElementsByClassName('lbl')[0].textContent = ui.joke;
+    $('ptt').getElementsByClassName('lbl')[0].textContent = ui.talk;
+    document.documentElement.lang = settings.lang;
+    if (settings.subs) removeClass(body, 'nosubs'); else addClass(body, 'nosubs');
+  }
+
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ======================= Start ======================= */
+  applySettings();
+  setState('idle');
+  frame();
+  if (window.speechSynthesis && speechSynthesis.getVoices) { try { speechSynthesis.getVoices(); } catch (e) {} }
+  setTimeout(function () { if (state === 'idle') say(pick('greeting')); }, 900);
+
+  // Expose a tiny hook for automated checks.
+  window.AIBuddy = { setState: setState, getState: function () { return state; }, isHealthQuestion: isHealthQuestion };
+})();
+</script>
+</body>
+</html>
