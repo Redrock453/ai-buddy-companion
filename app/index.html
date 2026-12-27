@@ -21,51 +21,101 @@
   #stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
   #face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
 
-  /* ---------- Face base ---------- */
-  .eye-white { fill: #f4f7ff; }
-  .pupil { fill: #1b2a4a; }
-  .iris { fill: #3d6fd6; }
-  .glint { fill: #ffffff; }
-  .lid { fill: #141b33; }
-  .cheek { fill: #ff7aa2; opacity: 0; transition: opacity .4s; }
-  .mouth-fill { fill: #3a1224; }
-  .mouth-line { fill: none; stroke: #ff8fab; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
-  .tongue { fill: #ff6b8f; }
-  .brow { fill: none; stroke: #8fa6d8; stroke-width: 9; stroke-linecap: round; opacity: .0; transition: opacity .3s; }
-  .ear { fill: #6c4bd6; }
-  .ear-in { fill: #a58bff; opacity: .6; }
+  /* ---------- Skins: only the active one is rendered ---------- */
+  .skin { display: none; }
+  .skin-monster #skin-monster, .skin-anime #skin-anime, .skin-cat #skin-cat, .skin-bunny #skin-bunny { display: inline; }
+  /* The backdrop is plain CSS, so it also fills the letterbox around the SVG */
+  .skin-monster #stage { background: #0b1020; background: radial-gradient(ellipse at 50% 42%, #202a58 0%, #0b1020 72%); }
+  .skin-anime #stage { background: #160d33; background: radial-gradient(ellipse at 50% 42%, #6a43b8 0%, #1b0f42 76%); }
+  .skin-cat #stage { background: #0d1c2b; background: radial-gradient(ellipse at 50% 42%, #2b6673 0%, #0d1c2b 74%); }
+  .skin-bunny #stage { background: #26143a; background: radial-gradient(ellipse at 50% 42%, #74488c 0%, #26143a 76%); }
 
-  #pupils, #eyes-happy, #stars, #hearts { transition: opacity .25s; }
-  #eyes-happy, #stars, #hearts { opacity: 0; }
-  #mouth-open { opacity: 0; transition: opacity .2s; }
-  #mouth-smile { opacity: 1; transition: opacity .2s; }
+  /* ---------- Face parts (shared by all skins) ---------- */
+  .ln { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .glint { fill: #ffffff; }
+  .eyes-open, .eyes-happy, .p-norm, .p-star, .p-heart { transition: opacity .2s; }
+  .eyes-happy, .p-star, .p-heart { opacity: 0; }
+  .brow { opacity: 0; transition: opacity .3s, transform .3s; }
+  .cheek { opacity: 0; transition: opacity .4s; }
+  .m-smile, .m-grin, .m-talk, .m-o, .m-think, .m-w { opacity: 0; transition: opacity .18s; }
+  .m-smile, .m-w { opacity: 1; }
+  .ear-l, .ear-r, .eye, .pup { transition: transform .3s; }
+  #stars, #hearts, #dots circle { opacity: 0; transition: opacity .25s; }
+
+  /* pixel origins are viewBox units: works without transform-box on old WebViews */
+  #m-eyeL { transform-origin: 330px 270px; } #m-eyeR { transform-origin: 670px 270px; }
+  #a-eyeL { transform-origin: 372px 305px; } #a-eyeR { transform-origin: 628px 305px; }
+  #c-eyeL { transform-origin: 360px 300px; } #c-eyeR { transform-origin: 640px 300px; }
+  #b-eyeL { transform-origin: 368px 366px; } #b-eyeR { transform-origin: 632px 366px; }
+  .pup { transform-origin: 0 0; }
+  #skin-monster .ear-l { transform-origin: 258px 150px; } #skin-monster .ear-r { transform-origin: 742px 150px; }
+  #skin-cat .ear-l { transform-origin: 320px 180px; } #skin-cat .ear-r { transform-origin: 680px 180px; }
+  #skin-bunny .ear-l { transform-origin: 340px 205px; } #skin-bunny .ear-r { transform-origin: 660px 205px; }
 
   /* breathing */
   #breathe { animation: breathe 4.2s ease-in-out infinite; transform-origin: 500px 330px; }
+  #face-root { transform-origin: 500px 330px; }
+  #swap { transform-origin: 500px 330px; }
+  .swapping #swap { animation: swap .38s ease-out 1; }
+  @keyframes swap { 0% { transform: scale(.9); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
   @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.012, 1.022); } }
 
   /* ---------- States ---------- */
-  .state-happy .cheek, .petting .cheek { opacity: .55; }
-  .state-happy #eyes-open, .petting #eyes-open { opacity: 0; }
-  .state-happy #eyes-happy, .petting #eyes-happy { opacity: 1; }
-  #eyes-open { transition: opacity .2s; }
+  /* cheeks: the monster blushes only when happy, the others always a little */
+  #skin-anime .cheek, #skin-bunny .cheek { opacity: .85; }
+  #skin-cat .cheek { opacity: .5; }
+  .state-happy #breathe .cheek, .petting #breathe .cheek, .state-listening #skin-anime .cheek, .state-listening #skin-bunny .cheek { opacity: 1; }
 
-  .state-listening .eye-white { }
-  .state-listening #eyeL-white, .state-listening #eyeR-white { transform: scale(1.06); }
-  #eyeL-white, #eyeR-white { transition: transform .3s; transform-box: fill-box; transform-origin: center; }
+  /* eyes */
+  .state-happy .eyes-open, .petting .eyes-open { opacity: 0; }
+  .state-happy .eyes-happy, .petting .eyes-happy { opacity: 1; }
+  .state-listening .eye, .surprised .eye { transform: scale(1.06); }
 
-  .state-thinking .brow { opacity: .9; }
+  /* anime, bunny: starry eyes when playful, heart eyes when petted (eyes stay open) */
+  .playful #skin-anime .eyes-open, .petting #skin-anime .eyes-open,
+  .playful #skin-bunny .eyes-open, .petting #skin-bunny .eyes-open { opacity: 1; }
+  .playful #skin-anime .eyes-happy, .petting #skin-anime .eyes-happy,
+  .playful #skin-bunny .eyes-happy, .petting #skin-bunny .eyes-happy { opacity: 0; }
+  .playful #skin-anime .p-norm, .petting #skin-anime .p-norm,
+  .playful #skin-bunny .p-norm, .petting #skin-bunny .p-norm { opacity: 0; }
+  .playful #skin-anime .p-star, .playful #skin-bunny .p-star { opacity: 1; }
+  .petting #skin-anime .p-star, .petting #skin-bunny .p-star { opacity: 0; }
+  .petting #skin-anime .p-heart, .petting #skin-bunny .p-heart { opacity: 1; }
 
-  .state-speaking #mouth-smile { opacity: 0; }
-  .state-speaking #mouth-open { opacity: 1; }
+  /* cat: pupils grow round and ears perk up when something is interesting */
+  .state-listening .cat-slit, .playful .cat-slit { transform: scale(1.55, 1); }
+  .surprised .cat-slit { transform: scale(.6, .9); }
+  .state-listening .ear-l { transform: rotate(4deg) scale(1.05); }
+  .state-listening .ear-r { transform: rotate(-4deg) scale(1.05); }
+  .petting .ear-l { transform: rotate(-7deg); }
+  .petting .ear-r { transform: rotate(7deg); }
 
-  .playful #mouth-smile { opacity: 0; }
-  .playful #mouth-grin { opacity: 1; }
-  #mouth-grin { opacity: 0; transition: opacity .2s; }
+  /* brows only ever go UP: curious, never sad */
+  .state-thinking .brow { opacity: .95; }
+  #skin-anime .brow { opacity: .75; }
+  .state-listening #skin-anime .brow, .state-happy #skin-anime .brow { transform: translate(0, -6px); }
+  .state-thinking .skin .brow-r, .surprised .skin .brow { opacity: .95; transform: translate(0, -12px); }
+  /* the bunny's brows must stay on its screen */
+  .state-thinking #skin-bunny .brow-r, .surprised #skin-bunny .brow { transform: translate(0, -8px); }
 
-  .surprised #mouth-smile, .surprised #mouth-open { opacity: 0; }
-  .surprised #mouth-o { opacity: 1; }
-  #mouth-o { opacity: 0; transition: opacity .2s; }
+  /* mouths: exactly one visible; later rules win */
+  .state-thinking .m-smile { opacity: 0; }
+  .state-thinking .m-think { opacity: 1; }
+  .state-happy .m-smile { opacity: 0; }
+  .state-happy .m-grin { opacity: 1; }
+  .petting .m-grin { opacity: 0; }
+  .petting .m-smile { opacity: 1; }
+  .playful .m-smile, .playful .m-think { opacity: 0; }
+  .playful .m-grin { opacity: 1; }
+  .state-speaking .m-smile, .state-speaking .m-grin, .state-speaking .m-think { opacity: 0; }
+  .state-speaking .m-talk { opacity: 1; }
+  .surprised .m-smile, .surprised .m-grin, .surprised .m-think, .surprised .m-talk, .surprised .m-w { opacity: 0; }
+  .surprised .m-o { opacity: 1; }
+
+  /* thinking bubbles */
+  .state-thinking #dots circle { opacity: .85; }
+  .state-thinking #dot2 { transition-delay: .13s; }
+  .state-thinking #dot3 { transition-delay: .26s; }
 
   .giggle #face-root { animation: giggle .5s ease-in-out 2; }
   @keyframes giggle { 0%,100% { transform: translate(0,0) rotate(0); } 25% { transform: translate(-8px,0) rotate(-1.5deg); } 75% { transform: translate(8px,0) rotate(1.5deg); } }
@@ -87,6 +137,43 @@
   }
   #subs.show { opacity: 1; }
   .nosubs #subs { display: none; }
+  #subs span { display: inline-block; max-width: 100%; box-sizing: border-box; padding: .15em .7em; border-radius: .7em; }
+  /* light faces need a backing plate behind white text */
+  .skin-anime #subs span { background: rgba(28,14,64,.74); }
+  .skin-cat #subs span { background: rgba(13,28,43,.74); }
+  .skin-bunny #subs span { background: rgba(45,20,62,.78); }
+  #subs.long { font-size: 3.3vh; }
+  .state-listening #subs { top: 3%; margin-top: 60px; }
+
+  /* ---------- Skin switcher (top-left) ---------- */
+  #skins { position: absolute; top: 2vh; left: 1.6vw; z-index: 6; }
+  #skins button {
+    border: 0; margin: 0; padding: 0; cursor: pointer; font-family: inherit; color: #fff; outline: none;
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  }
+  #skins svg { display: block; width: 40px; height: 40px; }
+  #skinToggle { height: 52px; border-radius: 26px; padding: 0 10px 0 6px !important; background: rgba(20,26,58,.78); box-shadow: 0 0 0 2px rgba(255,255,255,.22); }
+  #skinToggle .cur { display: none; }
+  .skin-monster #skinToggle .cur-monster, .skin-anime #skinToggle .cur-anime, .skin-cat #skinToggle .cur-cat, .skin-bunny #skinToggle .cur-bunny { display: block; }
+  #skinToggle .caret { width: 0; height: 0; margin-left: 7px; border: 6px solid transparent; border-top-color: #fff; border-bottom-width: 0; transition: transform .2s; }
+  #skins.open .caret { transform: rotate(180deg); }
+  #skinList { display: none; margin-top: 10px; }
+  #skins.open #skinList { display: block; }
+  #skins .spill {
+    height: 52px; min-width: 152px; border-radius: 26px; padding: 0 18px 0 6px; margin-bottom: 9px;
+    background: #232c5c; font-size: 18px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+  }
+  #skins .spill svg { margin-right: 10px; }
+  #skins .spill.active { background: #7a4fe0; box-shadow: 0 0 0 3px #ffd166; }
+  #skins button:active { opacity: .8; }
+  @media (max-width: 620px) { #subs { top: 68px; left: 4%; right: 4%; } }
+  @media (max-height: 420px) {
+    #skins svg { width: 30px; height: 30px; }
+    #skinToggle, #skins .spill { height: 40px; }
+    #skins .spill { margin-bottom: 6px; font-size: 16px; }
+    #skinList { margin-top: 7px; }
+  }
 
   /* ---------- Controls ---------- */
   #controls {
@@ -100,7 +187,7 @@
   .mbtn {
     border: 0; border-radius: 18px; margin-right: 1.2vw;
     min-width: 11vw; height: 13vh; padding: 0 1vw;
-    background: rgba(255,255,255,.10); color: #e8edff;
+    background: rgba(32,40,84,.86); color: #e8edff;
     font-size: 2.6vh; font-weight: 600; cursor: pointer;
     display: -webkit-box; display: -webkit-flex; display: flex;
     -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
@@ -108,7 +195,7 @@
     -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
   }
   .mbtn .ico { font-size: 4.4vh; line-height: 1.1; }
-  .mbtn:active { background: rgba(255,255,255,.25); -webkit-transform: scale(.96); transform: scale(.96); }
+  .mbtn:active { background: #4a5796; -webkit-transform: scale(.96); transform: scale(.96); }
 
   #ptt {
     border: 0; border-radius: 50%; width: 17vh; height: 17vh; min-width: 84px; min-height: 84px;
@@ -159,80 +246,403 @@
   .keys button { width: 70px; height: 54px; margin: 4px; font-size: 22px; background: #2a345c; }
 </style>
 </head>
-<body class="state-idle">
+<body class="state-idle skin-monster">
 <div id="stage">
-  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-label="monster face">
+  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-label="face">
+    <!-- Ids are prefixed per skin: m- monster, a- anime, c- cat, b- bunny. JS finds pupils, lids,
+         lashes and speaking mouths by these ids. Lid/lash "d" is generated by JS. -->
     <defs>
-      <radialGradient id="bg" cx="50%" cy="42%" r="70%">
-        <stop offset="0%" stop-color="#1a2347"/>
-        <stop offset="100%" stop-color="#0b1020"/>
-      </radialGradient>
-      <clipPath id="clipL"><ellipse cx="330" cy="270" rx="128" ry="140"/></clipPath>
-      <clipPath id="clipR"><ellipse cx="670" cy="270" rx="128" ry="140"/></clipPath>
-    </defs>
-    <rect width="1000" height="600" fill="url(#bg)"/>
+      <radialGradient id="cheekG"><stop offset="0%" stop-color="#ff6f98" stop-opacity=".85"/><stop offset="55%" stop-color="#ff7fa3" stop-opacity=".5"/><stop offset="100%" stop-color="#ff8fae" stop-opacity="0"/></radialGradient>
+      <linearGradient id="whiteG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cfd5f2"/><stop offset="32%" stop-color="#f8f9ff"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>
+      <path id="spark" d="M0,-16 Q2,-2 16,0 Q2,2 0,16 Q-2,2 -16,0 Q-2,-2 0,-16 Z"/>
+      <path id="star5" d="M0,-34 L10,-13 L33,-10 L16,6 L20,29 L0,18 L-20,29 L-16,6 L-33,-10 L-10,-13 Z" stroke-width="7" stroke-linejoin="round"/>
+      <path id="heartP" d="M0,30 C-44,2 -36,-30 -16,-30 C-6,-30 0,-22 0,-15 C0,-22 6,-30 16,-30 C36,-30 44,2 0,30 Z"/>
 
-    <g id="face-root">
-      <g id="breathe">
-        <!-- ears / horns -->
-        <path class="ear" d="M215 150 Q180 40 270 70 Q300 95 300 140 Z"/>
-        <path class="ear-in" d="M232 135 Q215 75 262 88 Q278 105 278 135 Z"/>
-        <path class="ear" d="M785 150 Q820 40 730 70 Q700 95 700 140 Z"/>
-        <path class="ear-in" d="M768 135 Q785 75 738 88 Q722 105 722 135 Z"/>
-
-        <!-- brows -->
-        <path class="brow" id="browL" d="M230 120 Q330 80 430 115"/>
-        <path class="brow" id="browR" d="M570 115 Q670 80 770 120"/>
-
-        <!-- open eyes -->
-        <g id="eyes-open">
-          <ellipse class="eye-white" id="eyeL-white" cx="330" cy="270" rx="128" ry="140"/>
-          <ellipse class="eye-white" id="eyeR-white" cx="670" cy="270" rx="128" ry="140"/>
-          <g id="pupils">
-            <g id="pupilL">
-              <circle class="iris" cx="330" cy="280" r="74"/>
-              <circle class="pupil" cx="330" cy="280" r="46"/>
-              <circle class="glint" cx="305" cy="252" r="20"/>
-              <circle class="glint" cx="352" cy="300" r="9" opacity=".8"/>
-            </g>
-            <g id="pupilR">
-              <circle class="iris" cx="670" cy="280" r="74"/>
-              <circle class="pupil" cx="670" cy="280" r="46"/>
-              <circle class="glint" cx="645" cy="252" r="20"/>
-              <circle class="glint" cx="692" cy="300" r="9" opacity=".8"/>
-            </g>
-          </g>
-          <!-- eyelids -->
-          <g clip-path="url(#clipL)"><rect class="lid" id="lidL" x="190" y="-160" width="280" height="290"/></g>
-          <g clip-path="url(#clipR)"><rect class="lid" id="lidR" x="530" y="-160" width="280" height="290"/></g>
-        </g>
-
-        <!-- happy squinting eyes -->
-        <g id="eyes-happy">
-          <path d="M215 300 Q330 175 445 300" fill="none" stroke="#f4f7ff" stroke-width="26" stroke-linecap="round"/>
-          <path d="M555 300 Q670 175 785 300" fill="none" stroke="#f4f7ff" stroke-width="26" stroke-linecap="round"/>
-        </g>
-
-        <!-- cheeks -->
-        <ellipse class="cheek" cx="200" cy="400" rx="52" ry="26"/>
-        <ellipse class="cheek" cx="800" cy="400" rx="52" ry="26"/>
-
-        <!-- mouth: idle smile -->
-        <path id="mouth-smile" class="mouth-line" d="M400 455 Q500 520 600 455"/>
-        <!-- mouth: playful grin with tongue -->
-        <g id="mouth-grin">
-          <path d="M385 445 Q500 560 615 445 Q500 480 385 445 Z" class="mouth-fill" stroke="#ff8fab" stroke-width="8" stroke-linejoin="round"/>
-          <path class="tongue" d="M455 500 Q500 540 545 500 Q500 515 455 500 Z"/>
-        </g>
-        <!-- mouth: speaking (animated) -->
-        <g id="mouth-open">
-          <ellipse id="mouth-talk" class="mouth-fill" cx="500" cy="470" rx="78" ry="30" stroke="#ff8fab" stroke-width="8"/>
-          <ellipse class="tongue" cx="500" cy="486" rx="44" ry="12"/>
-        </g>
-        <!-- mouth: surprised O -->
-        <ellipse id="mouth-o" class="mouth-fill" cx="500" cy="470" rx="34" ry="42" stroke="#ff8fab" stroke-width="8"/>
+      <!-- monster -->
+      <radialGradient id="mHead" cx="50%" cy="30%" r="75%"><stop offset="0%" stop-color="#5a45b8"/><stop offset="60%" stop-color="#3b2d86"/><stop offset="100%" stop-color="#241a58"/></radialGradient>
+      <linearGradient id="mEar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9474f5"/><stop offset="100%" stop-color="#5f40c6"/></linearGradient>
+      <radialGradient id="mIris" cx="50%" cy="62%" r="58%"><stop offset="0%" stop-color="#8fd0ff"/><stop offset="60%" stop-color="#3d6fd6"/><stop offset="100%" stop-color="#23459c"/></radialGradient>
+      <clipPath id="m-clipL"><ellipse cx="330" cy="270" rx="128" ry="140"/></clipPath>
+      <clipPath id="m-clipR"><ellipse cx="670" cy="270" rx="128" ry="140"/></clipPath>
+      <g id="mIrisArt">
+        <circle r="74" fill="url(#mIris)"/>
+        <circle r="44" fill="#152140"/>
+        <circle class="glint" cx="-25" cy="-28" r="21"/>
+        <circle class="glint" cx="24" cy="22" r="10" opacity=".85"/>
+        <circle class="glint" cx="-30" cy="32" r="5" opacity=".6"/>
       </g>
-    </g>
+      <g id="mEarArt">
+        <path fill="url(#mEar)" d="M205 178 Q160 34 254 52 Q306 72 312 160 Z"/>
+        <path fill="#d9a6ff" opacity=".75" d="M228 148 Q206 76 252 82 Q280 96 284 140 Z"/>
+      </g>
+
+      <!-- anime -->
+      <linearGradient id="aHair" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a57cf5"/><stop offset="55%" stop-color="#7a4fd8"/><stop offset="100%" stop-color="#e08be4"/></linearGradient>
+      <linearGradient id="aBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6b42c8"/><stop offset="55%" stop-color="#5a35b0"/><stop offset="100%" stop-color="#c56fd0"/></linearGradient>
+      <linearGradient id="aSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffdcc9"/><stop offset="45%" stop-color="#fff0e5"/><stop offset="100%" stop-color="#ffe0d0"/></linearGradient>
+      <linearGradient id="aIris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#21116e"/><stop offset="34%" stop-color="#4a2fd0"/><stop offset="62%" stop-color="#8f5cff"/><stop offset="84%" stop-color="#f08cff"/><stop offset="100%" stop-color="#ffd6fb"/></linearGradient>
+      <radialGradient id="aNeb" cx="50%" cy="85%" r="60%"><stop offset="0%" stop-color="#fff2fe" stop-opacity=".95"/><stop offset="50%" stop-color="#ff9df5" stop-opacity=".5"/><stop offset="100%" stop-color="#d77bff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="aNeb2"><stop offset="0%" stop-color="#6fe0ff" stop-opacity=".9"/><stop offset="100%" stop-color="#5f7dff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="aPupil"><stop offset="0%" stop-color="#0d0430"/><stop offset="75%" stop-color="#1a0a4c"/><stop offset="100%" stop-color="#3b1790"/></radialGradient>
+      <clipPath id="a-clipL"><ellipse cx="372" cy="305" rx="76" ry="88"/></clipPath>
+      <clipPath id="a-clipR"><ellipse cx="628" cy="305" rx="76" ry="88"/></clipPath>
+      <g id="aIrisBase">
+        <ellipse rx="61" ry="73" fill="url(#aIris)" stroke="#260e63" stroke-width="5"/>
+        <ellipse cx="-26" cy="12" rx="32" ry="38" fill="url(#aNeb2)"/>
+        <ellipse cx="32" cy="16" rx="26" ry="32" fill="url(#aNeb2)"/>
+        <ellipse rx="56" ry="68" fill="url(#aNeb)"/>
+      </g>
+      <g id="aGalaxy">
+        <ellipse cy="-3" rx="25" ry="32" fill="url(#aPupil)"/>
+        <ellipse cy="9" rx="17" ry="17" fill="url(#aNeb2)"/>
+        <ellipse class="glint" cx="-24" cy="-32" rx="19" ry="23"/>
+        <circle cx="4" cy="-52" r="6" fill="#ffd3fb"/>
+        <use xlink:href="#spark" transform="translate(26 -20) scale(1.6)" fill="#fff"/>
+        <use xlink:href="#spark" transform="translate(-27 30) scale(1.05)" fill="#fff3c4"/>
+        <use xlink:href="#spark" transform="translate(5 54) scale(.7)" fill="#fff"/>
+        <circle class="glint" cx="29" cy="32" r="9"/>
+        <g fill="#fff"><circle cx="-45" cy="6" r="2.8"/><circle cx="48" cy="6" r="2.6"/><circle cx="-10" cy="42" r="3"/><circle cx="14" cy="42" r="2.4"/><circle cx="44" cy="-34" r="2.4"/><circle cx="-34" cy="50" r="2.4"/><circle cx="3" cy="12" r="3"/><circle cx="-14" cy="14" r="2"/></g>
+      </g>
+      <g id="aSideHair">
+        <path fill="url(#aHair)" d="M240 210 C204 300 208 420 258 512 C284 452 266 372 290 262 Z"/>
+        <path class="ln" stroke="#c9a8ff" stroke-width="5" opacity=".55" d="M243 290 C234 350 238 410 254 458"/>
+      </g>
+      <g id="aBun">
+        <circle cx="272" cy="82" r="66" fill="url(#aHair)"/>
+        <path class="ln" stroke="#5a35b0" stroke-width="6" opacity=".55" d="M240 96 C238 58 292 44 304 80 C308 106 270 112 268 88"/>
+        <path class="ln" stroke="#d9c2ff" stroke-width="8" opacity=".7" d="M226 66 Q238 38 266 32"/>
+      </g>
+      <g id="aFlicks" class="ln" stroke="#2c1263" stroke-width="7">
+        <path d="M2 -4 Q-14 -8 -25 -20"/><path d="M12 -20 Q-1 -28 -8 -42"/><path d="M27 -37 Q18 -46 15 -60"/>
+      </g>
+
+      <!-- cat -->
+      <radialGradient id="cHead" cx="50%" cy="38%" r="68%"><stop offset="0%" stop-color="#ffc274"/><stop offset="60%" stop-color="#fba046"/><stop offset="100%" stop-color="#e87a26"/></radialGradient>
+      <linearGradient id="cEar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8782a"/><stop offset="100%" stop-color="#fba84e"/></linearGradient>
+      <linearGradient id="cEarIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff8fa8"/><stop offset="100%" stop-color="#ffc9cf"/></linearGradient>
+      <radialGradient id="cCream" cx="50%" cy="40%" r="62%"><stop offset="0%" stop-color="#fffaf0"/><stop offset="100%" stop-color="#ffe6c4"/></radialGradient>
+      <radialGradient id="cIris" cx="50%" cy="68%" r="62%"><stop offset="0%" stop-color="#eaff9a"/><stop offset="48%" stop-color="#7fd957"/><stop offset="100%" stop-color="#1f8a5b"/></radialGradient>
+      <clipPath id="c-clipL"><ellipse cx="360" cy="300" rx="84" ry="86"/></clipPath>
+      <clipPath id="c-clipR"><ellipse cx="640" cy="300" rx="84" ry="86"/></clipPath>
+      <!-- everything below the ":3" line: the talking mouth opens out from under it -->
+      <clipPath id="c-clipMouth"><path d="M440 411 Q440 440 470 440 Q500 440 500 411 Q500 440 530 440 Q560 440 560 411 L570 540 L430 540 Z"/></clipPath>
+      <g id="cEarArt">
+        <path fill="url(#cEar)" d="M206 256 C186 160 186 84 206 40 Q214 22 234 32 C306 66 368 108 420 156 Z"/>
+        <path fill="url(#cEarIn)" d="M232 206 C218 150 216 106 226 74 C276 98 318 128 354 158 Z"/>
+        <path class="ln" stroke="#fff1df" stroke-width="7" d="M262 190 Q254 158 244 140 M286 178 Q276 150 264 132"/>
+      </g>
+      <g id="cSideArt">
+        <path class="ln" stroke="#d9661c" stroke-width="13" opacity=".75" d="M206 330 Q232 330 250 340 M212 372 Q232 368 248 374"/>
+      </g>
+      <g id="cWhisk" class="ln" stroke="#fffaf0" stroke-width="5">
+        <path d="M306 412 Q210 384 118 392"/><path d="M302 434 Q206 428 108 442"/><path d="M308 456 Q220 470 130 498"/>
+      </g>
+
+      <!-- bunny -->
+      <radialGradient id="bHead" cx="42%" cy="22%" r="85%"><stop offset="0%" stop-color="#ffdce6"/><stop offset="50%" stop-color="#fbbccd"/><stop offset="100%" stop-color="#e88fab"/></radialGradient>
+      <linearGradient id="bEar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffd0dd"/><stop offset="100%" stop-color="#f4a3ba"/></linearGradient>
+      <linearGradient id="bCream" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fffaf0"/><stop offset="100%" stop-color="#f6e0cb"/></linearGradient>
+      <radialGradient id="bScreen" cx="50%" cy="40%" r="70%"><stop offset="0%" stop-color="#2c2c6b"/><stop offset="100%" stop-color="#14163a"/></radialGradient>
+      <radialGradient id="bBlush"><stop offset="0%" stop-color="#ff6fa0" stop-opacity=".9"/><stop offset="55%" stop-color="#ff6fa0" stop-opacity=".45"/><stop offset="100%" stop-color="#ff6fa0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bIris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3a1a8c"/><stop offset="40%" stop-color="#7a3fe0"/><stop offset="75%" stop-color="#c77dff"/><stop offset="100%" stop-color="#ffc4f6"/></linearGradient>
+      <radialGradient id="bNeb" cx="50%" cy="88%" r="58%"><stop offset="0%" stop-color="#fff0fd" stop-opacity=".95"/><stop offset="55%" stop-color="#f09bff" stop-opacity=".45"/><stop offset="100%" stop-color="#d77bff" stop-opacity="0"/></radialGradient>
+      <clipPath id="b-clipL"><ellipse cx="368" cy="366" rx="72" ry="78"/></clipPath>
+      <clipPath id="b-clipR"><ellipse cx="632" cy="366" rx="72" ry="78"/></clipPath>
+      <g id="bEarArt">
+        <path fill="url(#bEar)" d="M306 252 C270 176 236 100 252 54 C262 20 302 16 324 50 C352 96 376 164 396 236 Z"/>
+        <path fill="url(#bCream)" stroke="#e99ab2" stroke-width="3" d="M320 218 C290 160 264 106 274 72 C281 52 300 54 311 74 C332 112 352 164 364 212 Z"/>
+        <path class="ln" stroke="#fff" stroke-width="6" opacity=".55" d="M259 98 Q254 66 268 48"/>
+      </g>
+      <g id="bPod">
+        <ellipse cx="150" cy="392" rx="32" ry="54" fill="url(#bEar)"/>
+        <ellipse cx="138" cy="392" rx="12" ry="33" fill="url(#bCream)" stroke="#e99ab2" stroke-width="3"/>
+      </g>
+      <g id="bIrisBase">
+        <ellipse rx="57" ry="64" fill="url(#bIris)" stroke="#2b1166" stroke-width="5"/>
+        <ellipse rx="53" ry="60" fill="url(#bNeb)"/>
+      </g>
+      <g id="bStarry">
+        <ellipse cy="-3" rx="27" ry="32" fill="#170a42"/>
+        <circle class="glint" cx="-20" cy="-27" r="18"/>
+        <circle cx="25" cy="-32" r="9" fill="#f0c4ff"/>
+        <use xlink:href="#spark" transform="translate(26 6) scale(1.1)" fill="#fff"/>
+        <use xlink:href="#spark" transform="translate(-28 24) scale(.9)" fill="#ffe9a8"/>
+        <use xlink:href="#spark" transform="translate(2 46) scale(.7)" fill="#fff"/>
+        <circle class="glint" cx="23" cy="34" r="7"/>
+        <g fill="#fff"><circle cx="-42" cy="2" r="2.6"/><circle cx="44" cy="-14" r="2.4"/><circle cx="-14" cy="42" r="2.6"/><circle cx="2" cy="10" r="2.4"/><circle cx="4" cy="-46" r="2.4"/><circle cx="42" cy="24" r="2"/></g>
+      </g>
+      <g id="bStarEye"><use xlink:href="#star5" fill="#ffe066" stroke="#ffe066"/><circle class="glint" cx="-29" cy="-37" r="8"/><circle class="glint" cx="32" cy="34" r="6"/></g>
+      <g id="bHeartEye"><use xlink:href="#heartP" transform="scale(1.15)" fill="#ff5f9b"/><ellipse class="glint" cx="-18" cy="-19" rx="7" ry="9"/><circle class="glint" cx="32" cy="34" r="6"/></g>
+      <g id="bFlicks" class="ln" stroke="#dcb8ff" stroke-width="6"><path d="M2 -4 Q-10 -8 -17 -18"/><path d="M12 -23 Q2 -30 -2 -42"/></g>
+      <g id="bCheekArt">
+        <ellipse rx="46" ry="29" fill="url(#bBlush)"/>
+        <g fill="#ffb3c9"><circle cx="-18" cy="-6" r="4.5"/><circle cx="-4" cy="-9" r="4.5"/><circle cx="10" cy="-8" r="4.5"/><circle cx="-23" cy="6" r="4"/><circle cx="-10" cy="5" r="4.5"/><circle cx="4" cy="5" r="4.5"/><circle cx="17" cy="4" r="4"/></g>
+      </g>
+    </defs>
+
+    <g id="face-root"><g id="swap"><g id="breathe">
+
+      <!-- ==================== MONSTER ==================== -->
+      <g class="skin" id="skin-monster">
+        <g class="ear-l"><use xlink:href="#mEarArt"/></g>
+        <g class="ear-r"><use xlink:href="#mEarArt" transform="translate(1000 0) scale(-1 1)"/></g>
+        <!-- fluffy head -->
+        <path fill="url(#mHead)" d="M500 88 Q488 62 462 56 Q470 74 464 88 Q440 76 420 82 Q432 90 434 98 C270 92 150 160 134 290 Q112 304 104 330 Q122 328 130 332 Q112 356 112 384 Q126 374 138 376 C150 500 300 566 500 566 C700 566 850 500 862 376 Q874 374 888 384 Q888 356 870 332 Q878 328 896 330 Q888 304 866 290 C850 160 730 92 566 98 Q568 90 580 82 Q560 76 536 88 Q530 74 538 56 Q512 62 500 88 Z"/>
+        <ellipse cx="500" cy="478" rx="190" ry="66" fill="#6a55c9" opacity=".3"/>
+        <g fill="#8a72e6" opacity=".45"><circle cx="182" cy="330" r="9"/><circle cx="168" cy="362" r="6"/><circle cx="818" cy="330" r="9"/><circle cx="832" cy="362" r="6"/></g>
+
+        <g class="eyes-open">
+          <g class="eye" id="m-eyeL"><g clip-path="url(#m-clipL)">
+            <ellipse cx="330" cy="270" rx="128" ry="140" fill="url(#whiteG)"/>
+            <g transform="translate(330 280)"><g id="m-pupilL"><use xlink:href="#mIrisArt"/></g></g>
+            <path id="m-lidL" fill="#5743b0"/><path id="m-lashL" class="ln" stroke="#1f1650" stroke-width="9"/>
+          </g></g>
+          <g class="eye" id="m-eyeR"><g clip-path="url(#m-clipR)">
+            <ellipse cx="670" cy="270" rx="128" ry="140" fill="url(#whiteG)"/>
+            <g transform="translate(670 280)"><g id="m-pupilR"><use xlink:href="#mIrisArt"/></g></g>
+            <path id="m-lidR" fill="#5743b0"/><path id="m-lashR" class="ln" stroke="#1f1650" stroke-width="9"/>
+          </g></g>
+        </g>
+        <g class="eyes-happy ln" stroke="#f4f7ff" stroke-width="26">
+          <path d="M215 300 Q330 175 445 300"/><path d="M555 300 Q670 175 785 300"/>
+        </g>
+        <g class="ln" stroke="#a9b9f2" stroke-width="10">
+          <path class="brow brow-l" d="M240 122 Q330 88 420 118"/><path class="brow brow-r" d="M580 118 Q670 88 760 122"/>
+        </g>
+        <ellipse class="cheek" cx="200" cy="415" rx="64" ry="36" fill="url(#cheekG)"/>
+        <ellipse class="cheek" cx="800" cy="415" rx="64" ry="36" fill="url(#cheekG)"/>
+
+        <path class="m-smile ln" stroke="#ff8fab" stroke-width="10" d="M412 448 Q500 508 588 448"/>
+        <path class="m-think ln" stroke="#ff8fab" stroke-width="10" d="M468 468 Q510 484 550 456"/>
+        <g class="m-grin">
+          <path fill="#3a1224" stroke="#ff8fab" stroke-width="8" stroke-linejoin="round" d="M392 438 Q500 466 608 438 Q584 530 500 530 Q416 530 392 438 Z"/>
+          <path fill="#ff6b8f" d="M446 510 Q500 474 554 510 Q530 526 500 526 Q470 526 446 510 Z"/>
+          <path fill="#fff" d="M430 453 L458 457 L446 479 Z M570 453 L542 457 L554 479 Z"/>
+        </g>
+        <g class="m-talk">
+          <ellipse id="m-talk" cx="500" cy="470" rx="78" ry="30" fill="#3a1224" stroke="#ff8fab" stroke-width="8"/>
+          <ellipse id="m-tongue" cx="500" cy="486" rx="44" ry="10" fill="#ff6b8f"/>
+        </g>
+        <ellipse class="m-o" cx="500" cy="474" rx="32" ry="38" fill="#3a1224" stroke="#ff8fab" stroke-width="8"/>
+      </g>
+
+      <!-- ==================== ANIME ==================== -->
+      <g class="skin" id="skin-anime">
+        <g fill="#fff"><circle cx="92" cy="150" r="3"/><circle cx="60" cy="330" r="2.5"/><circle cx="938" cy="120" r="3"/><circle cx="905" cy="350" r="2.5"/><circle cx="130" cy="60" r="2"/><circle cx="862" cy="52" r="2"/></g>
+        <use xlink:href="#spark" transform="translate(84 236)" fill="#d9b8ff"/><use xlink:href="#spark" transform="translate(922 252)" fill="#ffc6f2"/>
+        <!-- back hair and buns -->
+        <path fill="url(#aBack)" d="M500 34 C310 34 196 140 184 290 C176 392 166 462 128 528 C166 548 214 546 246 524 C262 552 306 562 340 546 L660 546 C694 562 738 552 754 524 C786 546 834 548 872 528 C834 462 824 392 816 290 C804 140 690 34 500 34 Z"/>
+        <use xlink:href="#aBun"/><use xlink:href="#aBun" transform="translate(1000 0) scale(-1 1)"/>
+        <!-- face -->
+        <path fill="url(#aSkin)" d="M250 262 C246 384 316 470 420 512 Q500 542 580 512 C684 470 754 384 750 262 C746 130 640 84 500 84 C360 84 254 130 250 262 Z"/>
+        <ellipse class="cheek" cx="312" cy="414" rx="58" ry="36" fill="url(#cheekG)"/>
+        <ellipse class="cheek" cx="688" cy="414" rx="58" ry="36" fill="url(#cheekG)"/>
+        <path class="ln" stroke="#ff7d9e" stroke-width="4" opacity=".65" d="M299 420 L305 407 M314 422 L320 409 M680 409 L686 422 M695 407 L701 420"/>
+        <use xlink:href="#star5" transform="translate(346 428) rotate(-10) scale(.24)" fill="#ff8fdc" stroke="#ff8fdc"/><use xlink:href="#star5" transform="translate(654 428) rotate(10) scale(.24)" fill="#ff8fdc" stroke="#ff8fdc"/>
+
+        <!-- front hair: painted before the eyes so the long lashes stay on top of it -->
+        <use xlink:href="#aSideHair"/><use xlink:href="#aSideHair" transform="translate(1000 0) scale(-1 1)"/>
+        <path fill="url(#aHair)" d="M226 330 C200 150 318 44 500 44 C682 44 800 150 774 330 C766 282 750 240 722 206 C702 218 662 214 634 184 C606 210 558 208 526 172 C494 208 432 212 400 180 C368 214 316 220 280 206 C252 240 234 282 226 330 Z"/>
+        <path class="ln" stroke="#dcc6ff" stroke-width="13" opacity=".6" d="M304 134 Q350 94 414 82 M446 77 Q470 74 492 74"/>
+        <path class="ln" stroke="#5a35b0" stroke-width="5" opacity=".4" d="M400 178 Q404 138 434 108 M526 170 Q524 132 506 104 M634 182 Q628 138 600 110"/>
+
+        <g class="eyes-open">
+          <g class="eye" id="a-eyeL">
+            <g clip-path="url(#a-clipL)">
+              <ellipse cx="372" cy="305" rx="76" ry="88" fill="url(#whiteG)"/>
+              <g transform="translate(374 309)"><g id="a-pupilL">
+                <use xlink:href="#aIrisBase"/><g class="p-norm"><use xlink:href="#aGalaxy"/></g>
+                <g class="p-star"><use xlink:href="#star5" transform="scale(1.1)" fill="#ffe066" stroke="#ffe066"/><circle class="glint" cx="-30" cy="-42" r="9"/><circle class="glint" cx="34" cy="38" r="6"/></g>
+                <g class="p-heart"><use xlink:href="#heartP" transform="scale(1.3)" fill="#ff5f9b"/><ellipse class="glint" cx="-20" cy="-21" rx="8" ry="10"/><circle class="glint" cx="34" cy="38" r="6"/></g>
+              </g></g>
+              <path id="a-lidL" fill="#ffe6d8"/>
+            </g>
+            <path id="a-lashL" class="ln" stroke="#2c1263" stroke-width="12"/><g id="a-flickL"><use xlink:href="#aFlicks"/></g>
+            <path class="ln" stroke="#2c1263" stroke-width="4.5" d="M316 369 L305 377 M330 383 L322 393"/>
+          </g>
+          <g class="eye" id="a-eyeR">
+            <g clip-path="url(#a-clipR)">
+              <ellipse cx="628" cy="305" rx="76" ry="88" fill="url(#whiteG)"/>
+              <g transform="translate(626 309)"><g id="a-pupilR">
+                <use xlink:href="#aIrisBase"/><g class="p-norm"><use xlink:href="#aGalaxy"/></g>
+                <g class="p-star"><use xlink:href="#star5" transform="scale(1.1)" fill="#ffe066" stroke="#ffe066"/><circle class="glint" cx="-30" cy="-42" r="9"/><circle class="glint" cx="34" cy="38" r="6"/></g>
+                <g class="p-heart"><use xlink:href="#heartP" transform="scale(1.3)" fill="#ff5f9b"/><ellipse class="glint" cx="-20" cy="-21" rx="8" ry="10"/><circle class="glint" cx="34" cy="38" r="6"/></g>
+              </g></g>
+              <path id="a-lidR" fill="#ffe6d8"/>
+            </g>
+            <path id="a-lashR" class="ln" stroke="#2c1263" stroke-width="12"/><g id="a-flickR"><use xlink:href="#aFlicks"/></g>
+            <path class="ln" stroke="#2c1263" stroke-width="4.5" d="M684 369 L695 377 M670 383 L678 393"/>
+          </g>
+        </g>
+        <g class="eyes-happy ln" stroke="#2c1263">
+          <path stroke-width="14" d="M298 334 Q372 226 446 334 M554 334 Q628 226 702 334"/>
+          <path stroke-width="7" d="M300 326 Q286 322 276 310 M313 306 Q301 298 295 285 M700 326 Q714 322 724 310 M687 306 Q699 298 705 285"/>
+        </g>
+
+        <g class="ln" stroke="#3f1f8a" stroke-width="8">
+          <path class="brow brow-l" d="M326 196 Q368 174 412 190"/><path class="brow brow-r" d="M588 190 Q632 174 674 196"/>
+        </g>
+        <!-- star hair clip -->
+        <use xlink:href="#star5" transform="translate(702 140) rotate(14)" fill="#ffd95c" stroke="#ffd95c"/>
+        <ellipse class="glint" cx="692" cy="129" rx="7" ry="5" opacity=".85"/>
+        <use xlink:href="#star5" transform="translate(744 184) rotate(-10) scale(.45)" fill="#ff9fd8" stroke="#ff9fd8"/>
+
+        <path class="ln" stroke="#eda18c" stroke-width="5" d="M494 388 Q500 393 506 388"/>
+        <g class="m-smile">
+          <path fill="#8c2146" stroke="#b8395f" stroke-width="6" stroke-linejoin="round" d="M456 416 Q500 429 544 416 Q540 468 500 468 Q460 468 456 416 Z"/>
+          <path fill="#ff9db4" d="M473 455 Q500 435 527 455 Q516 465 500 465 Q484 465 473 455 Z"/>
+        </g>
+        <path class="m-think ln" stroke="#b8395f" stroke-width="7" d="M482 436 Q506 452 528 428"/>
+        <g class="m-grin">
+          <path fill="#8c2146" stroke="#b8395f" stroke-width="6" stroke-linejoin="round" d="M436 411 Q500 428 564 411 Q558 491 500 491 Q442 491 436 411 Z"/>
+          <path fill="#fff" d="M448 418 Q500 430 552 418 L547 431 Q500 442 453 431 Z"/>
+          <path fill="#ff9db4" d="M463 474 Q500 444 537 474 Q522 488 500 488 Q478 488 463 474 Z"/>
+        </g>
+        <g class="m-talk">
+          <ellipse id="a-talk" cx="500" cy="444" rx="36" ry="18" fill="#8c2146" stroke="#b8395f" stroke-width="6"/>
+          <ellipse id="a-tongue" cx="500" cy="454" rx="20" ry="7" fill="#ff8fa6"/>
+        </g>
+        <ellipse class="m-o" cx="500" cy="444" rx="17" ry="22" fill="#8c2146" stroke="#b8395f" stroke-width="6"/>
+      </g>
+
+      <!-- ==================== CAT ==================== -->
+      <g class="skin" id="skin-cat">
+        <g class="ear-l"><use xlink:href="#cEarArt"/></g>
+        <g class="ear-r"><use xlink:href="#cEarArt" transform="translate(1000 0) scale(-1 1)"/></g>
+        <path fill="url(#cHead)" d="M500 106 C690 102 814 206 818 344 C822 474 694 556 500 556 C306 556 178 474 182 344 C186 206 310 102 500 106 Z"/>
+        <!-- stripes -->
+        <g fill="#dd6c1f" opacity=".85"><path d="M488 108 Q500 104 512 108 Q512 160 500 196 Q488 160 488 108 Z"/><path d="M432 112 Q444 107 456 110 Q462 146 456 176 Q440 150 432 112 Z"/><path d="M568 112 Q556 107 544 110 Q538 146 544 176 Q560 150 568 112 Z"/></g>
+        <use xlink:href="#cSideArt"/><use xlink:href="#cSideArt" transform="translate(1000 0) scale(-1 1)"/>
+        <!-- cream muzzle -->
+        <path fill="url(#cCream)" d="M500 352 C560 352 654 380 660 446 C664 510 590 548 500 548 C410 548 336 510 340 446 C346 380 440 352 500 352 Z"/>
+        <ellipse class="cheek" cx="272" cy="420" rx="56" ry="34" fill="url(#cheekG)"/>
+        <ellipse class="cheek" cx="728" cy="420" rx="56" ry="34" fill="url(#cheekG)"/>
+
+        <g class="eyes-open">
+          <g class="eye" id="c-eyeL">
+            <g clip-path="url(#c-clipL)">
+              <ellipse cx="360" cy="300" rx="84" ry="86" fill="url(#whiteG)"/>
+              <g transform="translate(362 303)"><g id="c-pupilL">
+                <circle r="72" fill="url(#cIris)" stroke="#14573c" stroke-width="5"/>
+                <g class="pup cat-slit"><ellipse rx="27" ry="50" fill="#1d120c"/></g>
+                <ellipse class="glint" cx="-24" cy="-30" rx="19" ry="21"/><circle class="glint" cx="27" cy="27" r="9" opacity=".9"/><circle class="glint" cx="-34" cy="24" r="5" opacity=".6"/>
+              </g></g>
+              <path id="c-lidL" fill="#fdb25e"/>
+            </g>
+            <ellipse cx="360" cy="300" rx="84" ry="86" fill="none" stroke="#5a2b10" stroke-width="6"/>
+            <path id="c-lashL" class="ln" stroke="#5a2b10" stroke-width="10"/><g id="c-flickL"><path class="ln" stroke="#5a2b10" stroke-width="9" d="M2 -2 Q-12 -8 -20 -22"/></g>
+          </g>
+          <g class="eye" id="c-eyeR">
+            <g clip-path="url(#c-clipR)">
+              <ellipse cx="640" cy="300" rx="84" ry="86" fill="url(#whiteG)"/>
+              <g transform="translate(638 303)"><g id="c-pupilR">
+                <circle r="72" fill="url(#cIris)" stroke="#14573c" stroke-width="5"/>
+                <g class="pup cat-slit"><ellipse rx="27" ry="50" fill="#1d120c"/></g>
+                <ellipse class="glint" cx="-24" cy="-30" rx="19" ry="21"/><circle class="glint" cx="27" cy="27" r="9" opacity=".9"/><circle class="glint" cx="-34" cy="24" r="5" opacity=".6"/>
+              </g></g>
+              <path id="c-lidR" fill="#fdb25e"/>
+            </g>
+            <ellipse cx="640" cy="300" rx="84" ry="86" fill="none" stroke="#5a2b10" stroke-width="6"/>
+            <path id="c-lashR" class="ln" stroke="#5a2b10" stroke-width="10"/><g id="c-flickR"><path class="ln" stroke="#5a2b10" stroke-width="9" d="M2 -2 Q-12 -8 -20 -22"/></g>
+          </g>
+        </g>
+        <g class="eyes-happy ln" stroke="#5a2b10" stroke-width="16">
+          <path d="M280 328 Q360 222 440 328"/><path d="M560 328 Q640 222 720 328"/>
+        </g>
+        <g class="ln" stroke="#a8501a" stroke-width="10">
+          <path class="brow brow-l" d="M308 202 Q356 178 404 196"/><path class="brow brow-r" d="M596 196 Q644 178 692 202"/>
+        </g>
+
+        <use xlink:href="#cWhisk"/><use xlink:href="#cWhisk" transform="translate(1000 0) scale(-1 1)"/>
+        <g fill="#e3b98c"><circle cx="410" cy="432" r="4"/><circle cx="396" cy="450" r="4"/><circle cx="416" cy="458" r="4"/><circle cx="590" cy="432" r="4"/><circle cx="604" cy="450" r="4"/><circle cx="584" cy="458" r="4"/></g>
+
+        <!-- mouths sit under the permanent ":3" line -->
+        <g class="m-talk" clip-path="url(#c-clipMouth)">
+          <ellipse id="c-talk" cx="500" cy="434" rx="36" ry="12" fill="#7a2233" stroke="#5a2b10" stroke-width="6"/>
+          <ellipse id="c-tongue" cx="500" cy="442" rx="20" ry="5" fill="#ff8a9c"/>
+        </g>
+        <g class="m-grin" clip-path="url(#c-clipMouth)">
+          <ellipse cx="500" cy="438" rx="40" ry="46" fill="#7a2233" stroke="#5a2b10" stroke-width="6"/>
+          <ellipse cx="500" cy="470" rx="25" ry="12" fill="#ff8a9c"/>
+        </g>
+        <path class="m-w ln" stroke="#5a2b10" stroke-width="7" d="M440 411 Q440 440 470 440 Q500 440 500 411 Q500 440 530 440 Q560 440 560 411"/>
+        <ellipse class="m-o" cx="500" cy="444" rx="20" ry="25" fill="#7a2233" stroke="#5a2b10" stroke-width="6"/>
+        <!-- nose -->
+        <path class="ln" stroke="#5a2b10" stroke-width="6" d="M500 396 L500 411"/>
+        <path fill="#ff7f97" stroke="#ff7f97" stroke-width="8" stroke-linejoin="round" d="M480 374 Q500 368 520 374 Q514 390 500 397 Q486 390 480 374 Z"/>
+        <ellipse class="glint" cx="491" cy="376" rx="7" ry="3.5" opacity=".75"/>
+      </g>
+
+      <!-- ==================== BUNNY ==================== -->
+      <g class="skin" id="skin-bunny">
+        <use xlink:href="#spark" transform="translate(96 268)" fill="#ffc6e4"/><use xlink:href="#spark" transform="translate(906 286) scale(.8)" fill="#e3c4ff"/>
+        <g class="ear-l"><use xlink:href="#bEarArt"/></g>
+        <g class="ear-r"><use xlink:href="#bEarArt" transform="translate(1000 0) scale(-1 1)"/></g>
+        <use xlink:href="#bPod"/><use xlink:href="#bPod" transform="translate(1000 0) scale(-1 1)"/>
+        <!-- soft shell, cream frame, dark screen -->
+        <path fill="url(#bHead)" d="M500 170 C690 170 838 262 846 390 C852 510 706 584 500 584 C294 584 148 510 154 390 C162 262 310 170 500 170 Z"/>
+        <path class="ln" stroke="#fff" stroke-width="12" opacity=".5" d="M226 270 Q268 224 330 204 M358 196 L376 192"/>
+        <rect x="220" y="216" width="560" height="334" rx="150" fill="url(#bCream)" stroke="#e08fa8" stroke-width="4"/>
+        <rect x="244" y="240" width="512" height="286" rx="126" fill="url(#bScreen)" stroke="#d9bfa8" stroke-width="4"/>
+        <path fill="#fff" opacity=".06" d="M370 246 L470 246 L330 506 Q250 470 250 366 Q250 252 370 246 Z"/>
+        <g fill="#cfa6ff"><use xlink:href="#spark" transform="translate(500 296) scale(.85)"/><use xlink:href="#spark" transform="translate(468 326) scale(.45)"/><use xlink:href="#spark" transform="translate(534 328) scale(.5)"/><use xlink:href="#spark" transform="translate(264 392) scale(.55)"/><use xlink:href="#spark" transform="translate(736 392) scale(.55)"/><circle cx="456" cy="272" r="2.5"/><circle cx="548" cy="268" r="2.5"/><circle cx="500" cy="358" r="2"/></g>
+
+        <g class="cheek"><use xlink:href="#bCheekArt" transform="translate(304 460)"/></g>
+        <g class="cheek"><use xlink:href="#bCheekArt" transform="translate(696 460)"/></g>
+
+        <g class="eyes-open">
+          <g class="eye" id="b-eyeL">
+            <g clip-path="url(#b-clipL)">
+              <ellipse cx="368" cy="366" rx="72" ry="78" fill="url(#whiteG)"/>
+              <g transform="translate(369 370)"><g id="b-pupilL">
+                <use xlink:href="#bIrisBase"/><g class="p-norm"><use xlink:href="#bStarry"/></g>
+                <g class="p-star"><use xlink:href="#bStarEye"/></g><g class="p-heart"><use xlink:href="#bHeartEye"/></g>
+              </g></g>
+              <path id="b-lidL" fill="#2b2862"/>
+            </g>
+            <path id="b-lashL" class="ln" stroke="#dcb8ff" stroke-width="9"/><g id="b-flickL"><use xlink:href="#bFlicks"/></g>
+          </g>
+          <g class="eye" id="b-eyeR">
+            <g clip-path="url(#b-clipR)">
+              <ellipse cx="632" cy="366" rx="72" ry="78" fill="url(#whiteG)"/>
+              <g transform="translate(631 370)"><g id="b-pupilR">
+                <use xlink:href="#bIrisBase"/><g class="p-norm"><use xlink:href="#bStarry"/></g>
+                <g class="p-star"><use xlink:href="#bStarEye"/></g><g class="p-heart"><use xlink:href="#bHeartEye"/></g>
+              </g></g>
+              <path id="b-lidR" fill="#2b2862"/>
+            </g>
+            <path id="b-lashR" class="ln" stroke="#dcb8ff" stroke-width="9"/><g id="b-flickR"><use xlink:href="#bFlicks"/></g>
+          </g>
+        </g>
+        <g class="eyes-happy ln" stroke="#ecd6ff">
+          <path stroke-width="14" d="M300 396 Q368 290 436 396 M564 396 Q632 290 700 396"/>
+          <path stroke-width="6" d="M302 388 Q289 384 281 373 M315 366 Q304 359 299 347 M698 388 Q711 384 719 373 M685 366 Q696 359 701 347"/>
+        </g>
+        <g class="ln" stroke="#dcb8ff" stroke-width="7">
+          <path class="brow brow-l" d="M334 274 Q368 260 402 270"/><path class="brow brow-r" d="M598 270 Q632 260 666 274"/>
+        </g>
+
+        <path fill="#ff9dbb" stroke="#ff9dbb" stroke-width="6" stroke-linejoin="round" d="M490 412 Q500 409 510 412 Q507 420 500 424 Q493 420 490 412 Z"/>
+        <g class="m-smile">
+          <path fill="#7a2050" stroke="#ff9dbb" stroke-width="6" stroke-linejoin="round" d="M460 440 Q480 450 500 443 Q520 450 540 440 Q537 488 500 488 Q463 488 460 440 Z"/>
+          <path fill="#ffa9b8" d="M475 475 Q500 456 525 475 Q515 485 500 485 Q485 485 475 475 Z"/>
+        </g>
+        <path class="m-think ln" stroke="#ff9dbb" stroke-width="7" d="M480 456 Q506 472 530 448"/>
+        <g class="m-grin">
+          <path fill="#7a2050" stroke="#ff9dbb" stroke-width="6" stroke-linejoin="round" d="M444 436 Q474 449 500 441 Q526 449 556 436 Q552 506 500 506 Q448 506 444 436 Z"/>
+          <path fill="#fff" d="M484 447 Q492 446 499 444 L499 459 Q491 464 484 458 Z M501 444 Q508 446 516 447 L516 458 Q509 464 501 459 Z"/>
+          <path fill="#ffa9b8" d="M465 490 Q500 464 535 490 Q520 503 500 503 Q480 503 465 490 Z"/>
+        </g>
+        <g class="m-talk">
+          <ellipse id="b-talk" cx="500" cy="460" rx="32" ry="16" fill="#7a2050" stroke="#ff9dbb" stroke-width="6"/>
+          <ellipse id="b-tongue" cx="500" cy="469" rx="18" ry="6" fill="#ffa9b8"/>
+        </g>
+        <ellipse class="m-o" cx="500" cy="464" rx="17" ry="22" fill="#7a2050" stroke="#ff9dbb" stroke-width="6"/>
+      </g>
+    </g></g></g>
+
+    <!-- thinking bubbles -->
+    <g id="dots" fill="#e6e0ff"><circle id="dot1" cx="852" cy="156" r="8"/><circle id="dot2" cx="880" cy="122" r="12"/><circle id="dot3" cx="920" cy="78" r="18"/></g>
 
     <!-- floating stars / hearts for happy -->
     <g id="stars" fill="#ffd166">
@@ -263,6 +673,25 @@
 
   <div id="corner" aria-hidden="true"></div>
 
+  <!-- Skin switcher; avatars are cloned into the toggle by JS -->
+  <div id="skins">
+    <button type="button" id="skinToggle" aria-expanded="false"><span class="caret"></span></button>
+    <div id="skinList">
+      <button type="button" class="spill" data-skin="monster">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#9474f5" d="M7 16 Q3 2 13 4 L18 12 Z M33 16 Q37 2 27 4 L22 12 Z"/><ellipse cx="20" cy="22" rx="16" ry="14" fill="#5a45b8"/><circle cx="14" cy="20" r="5.5" fill="#fff"/><circle cx="26" cy="20" r="5.5" fill="#fff"/><circle cx="14.5" cy="20.5" r="3" fill="#23459c"/><circle cx="25.5" cy="20.5" r="3" fill="#23459c"/><path d="M15 29 Q20 33 25 29" fill="none" stroke="#ff8fab" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="lbl">Монстрик</span></button>
+      <button type="button" class="spill" data-skin="anime">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="8" cy="9" r="6" fill="#a57cf5"/><circle cx="32" cy="9" r="6" fill="#a57cf5"/><circle cx="20" cy="21" r="16" fill="#7a4fd8"/><ellipse cx="20" cy="24" rx="12.5" ry="11.5" fill="#ffeadd"/><path fill="#a57cf5" d="M6 23 Q6 6 20 6 Q34 6 34 23 Q30 14 26 14 Q20 19 14 14 Q10 14 6 23 Z"/><ellipse cx="14.5" cy="23" rx="3" ry="4" fill="#4c22ae"/><ellipse cx="25.5" cy="23" rx="3" ry="4" fill="#4c22ae"/><circle cx="13.6" cy="21.4" r="1.2" fill="#fff"/><circle cx="24.6" cy="21.4" r="1.2" fill="#fff"/><path d="M17 30 Q20 33 23 30" fill="none" stroke="#b8395f" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="lbl">Аниме</span></button>
+      <button type="button" class="spill" data-skin="cat">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#e8782a" d="M5 20 L6 3 L19 11 Z M35 20 L34 3 L21 11 Z"/><path fill="#ffb3c0" d="M8 14 L9 7 L15 11 Z M32 14 L31 7 L25 11 Z"/><ellipse cx="20" cy="23" rx="16" ry="13.5" fill="#fba046"/><ellipse cx="20" cy="30" rx="8" ry="5.5" fill="#fff3df"/><circle cx="13.5" cy="21" r="4.2" fill="#7fd957"/><circle cx="26.5" cy="21" r="4.2" fill="#7fd957"/><ellipse cx="13.5" cy="21" rx="1.5" ry="3.2" fill="#1d120c"/><ellipse cx="26.5" cy="21" rx="1.5" ry="3.2" fill="#1d120c"/><path fill="#ff7f97" d="M18 26 L22 26 L20 28 Z"/><path d="M16 29 Q16 31.5 18 31.5 Q20 31.5 20 29 Q20 31.5 22 31.5 Q24 31.5 24 29" fill="none" stroke="#5a2b10" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span class="lbl">Котик</span></button>
+      <button type="button" class="spill" data-skin="bunny">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#f9b3c7" d="M9 18 Q4 1 10 1 Q16 1 18 15 Z M31 18 Q36 1 30 1 Q24 1 22 15 Z"/><path fill="#fff3e2" d="M11.5 14 Q8.5 4 10.5 4 Q13.5 5 15 13 Z M28.5 14 Q31.5 4 29.5 4 Q26.5 5 25 13 Z"/><ellipse cx="20" cy="25" rx="17" ry="13.5" fill="#f9b3c7"/><rect x="6" y="15.5" width="28" height="19" rx="9" fill="#fff3e2"/><rect x="8" y="17.5" width="24" height="15" rx="7" fill="#1d1f4d"/><circle cx="14.5" cy="23.5" r="3.6" fill="#b06cff"/><circle cx="25.5" cy="23.5" r="3.6" fill="#b06cff"/><circle cx="13.4" cy="22.3" r="1.3" fill="#fff"/><circle cx="24.4" cy="22.3" r="1.3" fill="#fff"/><circle cx="11.5" cy="28.5" r="1.4" fill="#ff7fa8"/><circle cx="28.5" cy="28.5" r="1.4" fill="#ff7fa8"/><path fill="#ff9dbb" d="M17.5 27.5 L22.5 27.5 Q22 31 20 31 Q18 31 17.5 27.5 Z"/></svg>
+        <span class="lbl">Зайка</span></button>
+    </div>
+  </div>
+
   <div id="overlay">
     <div class="panel" id="pinPanel">
       <h2 id="pinTitle">Родительское меню</h2>
@@ -279,6 +708,8 @@
       <input type="text" id="setName" maxlength="24">
       <label id="lblLang">Язык</label>
       <select id="setLang"><option value="ru">RU — Русский</option><option value="uk">UK — Українська</option></select>
+      <label id="lblSkin" for="setSkin">Персонаж по умолчанию</label>
+      <select id="setSkin"><option value="monster">Монстрик</option><option value="anime">Аниме</option><option value="cat">Котик</option><option value="bunny">Зайка</option></select>
       <label id="lblProxy">Адрес backend-прокси (этап 2, можно оставить пустым)</label>
       <input type="text" id="setProxy" placeholder="https://…">
       <div class="row"><label><input type="checkbox" id="setSubs"> <span id="lblSubs">Показывать субтитры</span></label></div>
@@ -383,13 +814,20 @@
   };
 
   var UI = {
-    ru: { story: 'Сказка', game: 'Игра', support: 'Поддержка', joke: 'Смешинка', talk: 'Говорить', listen: 'Слушаю…' },
-    uk: { story: 'Казка', game: 'Гра', support: 'Підтримка', joke: 'Смішинка', talk: 'Говорити', listen: 'Слухаю…' }
+    ru: { story: 'Сказка', game: 'Игра', support: 'Поддержка', joke: 'Смешинка', talk: 'Говорить', listen: 'Слушаю…',
+      skinTitle: 'Выбрать персонажа', skinDefault: 'Персонаж по умолчанию', skins: { monster: 'Монстрик', anime: 'Аниме', cat: 'Котик', bunny: 'Зайка' } },
+    uk: { story: 'Казка', game: 'Гра', support: 'Підтримка', joke: 'Смішинка', talk: 'Говорити', listen: 'Слухаю…',
+      skinTitle: 'Обрати персонажа', skinDefault: 'Персонаж за замовчуванням', skins: { monster: 'Монстрик', anime: 'Аніме', cat: 'Котик', bunny: 'Зайчик' } }
   };
+  var SKINS = ['monster', 'anime', 'cat', 'bunny'];
+  function validSkin(id) {
+    for (var i = 0; i < SKINS.length; i++) { if (SKINS[i] === id) return id; }
+    return 'monster';
+  }
 
   /* ======================= Settings (localStorage) ======================= */
   var STORE_KEY = 'aiBuddySettings';
-  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234' };
+  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234', skin: 'monster' };
   var settings = loadSettings();
 
   function loadSettings() {
@@ -403,6 +841,7 @@
       }
     } catch (e) { /* storage unavailable: use defaults */ }
     if (s.lang !== 'uk') s.lang = 'ru';
+    s.skin = validSkin(s.skin);
     return s;
   }
   function saveSettings() {
@@ -435,10 +874,50 @@
   }
 
   /* ======================= Face animation loop ======================= */
-  var pupilL = $('pupilL'), pupilR = $('pupilR');
-  var lidL = $('lidL'), lidR = $('lidR');
-  var mouthTalk = $('mouth-talk');
+  /* One rig per skin. Eyelid edge is a quadratic curve from (cx-w, side) to (cx+w, side)
+     with control point (cx, ctrl); [open, closed] values are interpolated while blinking.
+     talk: the mouth ellipse, ry = ry0 + ryA * m, rx = rx0 + rxA * (1 - m). "top" pins the
+     upper lip so the jaw drops; "cy" keeps the ellipse centred. */
+  function makeRig(p, o) {
+    o.pupils = [$(p + '-pupilL'), $(p + '-pupilR')];
+    o.lids = [$(p + '-lidL'), $(p + '-lidR')];
+    o.lashes = [$(p + '-lashL'), $(p + '-lashR')];
+    o.flicks = [$(p + '-flickL'), $(p + '-flickR')]; // null for the monster
+    o.mouth = $(p + '-talk');
+    o.tongue = $(p + '-tongue');
+    drawLids(o, 0);
+    return o;
+  }
+  function drawLids(r, k) {
+    var side = r.side[0] + (r.side[1] - r.side[0]) * k;
+    var ctrl = r.ctrl[0] + (r.ctrl[1] - r.ctrl[0]) * k;
+    for (var i = 0; i < 2; i++) {
+      var a = r.cx[i] - r.w, b = r.cx[i] + r.w;
+      var edge = 'M' + a + ' ' + side.toFixed(1) + ' Q' + r.cx[i] + ' ' + ctrl.toFixed(1) + ' ' + b + ' ' + side.toFixed(1);
+      r.lashes[i].setAttribute('d', edge);
+      r.lids[i].setAttribute('d', edge + ' V0 H' + a + ' Z');
+      if (r.flicks[i]) {
+        // lashes sit on the outer corner and flip downwards as the eye closes
+        r.flicks[i].setAttribute('transform', 'translate(' + (i ? b : a) + ' ' + side.toFixed(1) + ') scale(' + (i ? -1 : 1) + ' ' + (1 - 1.6 * k).toFixed(2) + ')');
+      }
+    }
+    r.lidK = k;
+  }
+  var RIGS = {
+    monster: makeRig('m', { cx: [330, 670], w: 136, side: [225, 305], ctrl: [5, 530], gx: 1, gy: 1,
+      cy: 470, ry0: 14, ryA: 34, rx0: 70, rxA: 14 }),
+    anime: makeRig('a', { cx: [372, 628], w: 82, side: [286, 326], ctrl: [146, 466], gx: 0.42, gy: 0.4,
+      top: 420, ry0: 7, ryA: 22, rx0: 30, rxA: 8 }),
+    cat: makeRig('c', { cx: [360, 640], w: 90, side: [282, 322], ctrl: [142, 460], gx: 0.45, gy: 0.4,
+      top: 414, ry0: 11, ryA: 24, rx0: 32, rxA: 6 }),
+    bunny: makeRig('b', { cx: [368, 632], w: 78, side: [350, 386], ctrl: [224, 512], gx: 0.36, gy: 0.32,
+      top: 438, ry0: 9, ryA: 21, rx0: 28, rxA: 8 })
+  };
+  var rig = RIGS.monster;
+  var lastGaze = '';
   var stars = $('stars'), hearts = $('hearts');
+  var star1 = $('star1'), star2 = $('star2'), heart1 = $('heart1'), heart2 = $('heart2');
+  var starsOn = false, heartsOn = false;
 
   var look = { x: 0, y: 0 };        // current pupil offset
   var lookTarget = { x: 0, y: 0 };  // desired pupil offset
@@ -466,15 +945,18 @@
     }
     look.x += (lookTarget.x - look.x) * 0.12;
     look.y += (lookTarget.y - look.y) * 0.12;
-    var tr = 'translate(' + look.x.toFixed(1) + ' ' + look.y.toFixed(1) + ')';
-    pupilL.setAttribute('transform', tr);
-    pupilR.setAttribute('transform', tr);
+    var tr = 'translate(' + (look.x * rig.gx).toFixed(1) + ' ' + (look.y * rig.gy).toFixed(1) + ')';
+    if (tr !== lastGaze) {
+      lastGaze = tr;
+      rig.pupils[0].setAttribute('transform', tr);
+      rig.pupils[1].setAttribute('transform', tr);
+    }
 
     // blinking
     if (blinkStart < 0 && now > nextBlink && state !== 'happy') {
       blinkStart = now;
     }
-    var lidY = 0; // 0 = open, 280 = closed
+    var lid = 0; // 0 = open, 1 = closed
     if (blinkStart >= 0) {
       var p = (now - blinkStart) / 260;
       if (p >= 1) {
@@ -482,31 +964,37 @@
         nextBlink = now + rand(2200, 5500);
         if (Math.random() < 0.15) nextBlink = now + 300; // occasional double blink
       } else {
-        lidY = 280 * Math.sin(p * Math.PI);
+        lid = Math.sin(p * Math.PI);
       }
     }
-    if (state === 'listening') lidY = Math.min(lidY, 0);
-    lidL.setAttribute('transform', 'translate(0 ' + lidY.toFixed(1) + ')');
-    lidR.setAttribute('transform', 'translate(0 ' + lidY.toFixed(1) + ')');
+    if (state === 'listening') lid = 0;
+    if (lid !== rig.lidK) drawLids(rig, lid);
 
     // speaking mouth wave
     if (state === 'speaking') {
       var m = 0.5 + 0.5 * Math.sin(now / 70) * Math.sin(now / 190 + 1);
-      mouthTalk.setAttribute('ry', (14 + 34 * m).toFixed(1));
-      mouthTalk.setAttribute('rx', (70 + 14 * (1 - m)).toFixed(1));
+      var ry = rig.ry0 + rig.ryA * m;
+      var rx = rig.rx0 + rig.rxA * (1 - m);
+      var cy = rig.top ? rig.top + ry : rig.cy;
+      rig.mouth.setAttribute('ry', ry.toFixed(1));
+      rig.mouth.setAttribute('rx', rx.toFixed(1));
+      rig.mouth.setAttribute('cy', cy.toFixed(1));
+      rig.tongue.setAttribute('cy', (cy + ry * 0.55).toFixed(1));
+      rig.tongue.setAttribute('ry', (ry * 0.32).toFixed(1));
+      rig.tongue.setAttribute('rx', (rx * 0.55).toFixed(1));
     }
 
     // happy sparkles
     var showStars = (state === 'happy') && !hasClass(body, 'petting');
     var showHearts = hasClass(body, 'petting');
-    stars.style.opacity = showStars ? 1 : 0;
-    hearts.style.opacity = showHearts ? 1 : 0;
+    if (showStars !== starsOn) { starsOn = showStars; stars.style.opacity = showStars ? 1 : 0; }
+    if (showHearts !== heartsOn) { heartsOn = showHearts; hearts.style.opacity = showHearts ? 1 : 0; }
     if (showStars || showHearts) {
       var bob = Math.sin(now / 220) * 8;
-      $('star1').setAttribute('transform', 'translate(150 ' + (170 + bob).toFixed(1) + ') rotate(' + ((now / 20) % 360).toFixed(0) + ')');
-      $('star2').setAttribute('transform', 'translate(860 ' + (190 - bob).toFixed(1) + ') rotate(' + (-(now / 25) % 360).toFixed(0) + ')');
-      $('heart1').setAttribute('transform', 'translate(150 ' + (200 - bob).toFixed(1) + ') scale(.9)');
-      $('heart2').setAttribute('transform', 'translate(850 ' + (210 + bob).toFixed(1) + ') scale(.7)');
+      star1.setAttribute('transform', 'translate(130 ' + (170 + bob).toFixed(1) + ') rotate(' + ((now / 20) % 360).toFixed(0) + ') scale(1.5)');
+      star2.setAttribute('transform', 'translate(875 ' + (180 - bob).toFixed(1) + ') rotate(' + (-(now / 25) % 360).toFixed(0) + ') scale(1.5)');
+      heart1.setAttribute('transform', 'translate(125 ' + (190 - bob).toFixed(1) + ') scale(1.4)');
+      heart2.setAttribute('transform', 'translate(878 ' + (180 + bob).toFixed(1) + ') scale(1.1)');
     }
 
     window.requestAnimationFrame ? requestAnimationFrame(frame) : setTimeout(frame, 33);
@@ -514,8 +1002,11 @@
 
   /* ======================= Subtitles ======================= */
   var subs = $('subs'), subsTimer = null;
+  var subsText = document.createElement('span');
+  subs.appendChild(subsText);
   function showSubs(text, ms) {
-    subs.textContent = text;
+    subsText.textContent = text;
+    if (text.length > 110) addClass(subs, 'long'); else removeClass(subs, 'long');
     addClass(subs, 'show');
     if (subsTimer) clearTimeout(subsTimer);
     subsTimer = setTimeout(function () { removeClass(subs, 'show'); }, ms || 4000);
@@ -616,6 +1107,9 @@
   function onDown(e) {
     var p = e.touches ? e.touches[0] : e;
     if (!p) return;
+    // A tap that only dismisses the skin list must not also poke the face.
+    if (hasClass(skinBox, 'open')) { openSkinList(false); muteFace(); return; }
+    if (Date.now() < faceMutedUntil) return;
     touch = { x: p.clientX, y: p.clientY, dist: 0, moved: false, t: Date.now() };
     var s = svgPoint(p.clientX, p.clientY);
     pointerLook = { x: Math.max(-40, Math.min(40, (s.x - 500) / 8)), y: Math.max(-40, Math.min(40, (s.y - 280) / 8)) };
@@ -655,6 +1149,8 @@
     removeClass(body, 'petting');
     addClass(body, 'playful');
     addClass(body, 'giggle');
+    addClass(body, 'surprised'); // a quick "O!" before the giggle
+    setTimeout(function () { removeClass(body, 'surprised'); }, 420);
     setState('happy', 2600);
     say(pick('poke'), 'happy');
     setTimeout(function () { removeClass(body, 'giggle'); }, 1100);
@@ -675,6 +1171,59 @@
   controls.addEventListener('touchstart', stopFaceTouch);
   controls.addEventListener('mouseup', stopFaceTouch);
   controls.addEventListener('touchend', stopFaceTouch);
+
+  /* ======================= Skins ======================= */
+  var skinBox = $('skins'), skinToggle = $('skinToggle');
+  var skinPills = $('skinList').getElementsByTagName('button');
+  var faceMutedUntil = 0, swapTimer = null;
+
+  // Touch browsers replay taps as mouse events a moment later; ignore those on the face.
+  function muteFace() { faceMutedUntil = Date.now() + 700; }
+
+  function openSkinList(open) {
+    if (open) addClass(skinBox, 'open'); else removeClass(skinBox, 'open');
+    skinToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  // Shows a skin. Saving is up to the caller.
+  function applySkin(id) {
+    var i;
+    id = validSkin(id);
+    for (i = 0; i < SKINS.length; i++) removeClass(body, 'skin-' + SKINS[i]);
+    addClass(body, 'skin-' + id);
+    rig = RIGS[id];
+    lastGaze = ''; // force the pupils of the new skin to be placed
+    $('face').setAttribute('aria-label', UI[settings.lang].skins[id]);
+    for (i = 0; i < skinPills.length; i++) {
+      if (skinPills[i].getAttribute('data-skin') === id) addClass(skinPills[i], 'active');
+      else removeClass(skinPills[i], 'active');
+    }
+  }
+  function chooseSkin(id) {
+    id = validSkin(id);
+    if (id === settings.skin) return;
+    settings.skin = id;
+    saveSettings();
+    applySkin(id);
+    addClass(body, 'swapping');
+    if (swapTimer) clearTimeout(swapTimer);
+    swapTimer = setTimeout(function () { swapTimer = null; removeClass(body, 'swapping'); }, 420);
+  }
+
+  for (var si = 0; si < skinPills.length; si++) {
+    (function (btn) {
+      var id = btn.getAttribute('data-skin');
+      var icon = btn.getElementsByTagName('svg')[0].cloneNode(true);
+      icon.setAttribute('class', 'cur cur-' + id);
+      skinToggle.insertBefore(icon, skinToggle.lastElementChild);
+      btn.addEventListener('click', function () { muteFace(); chooseSkin(id); openSkinList(false); });
+    })(skinPills[si]);
+  }
+  skinToggle.addEventListener('click', function () { muteFace(); openSkinList(!hasClass(skinBox, 'open')); });
+  // Only the press is stopped: a stroke that began on the face may still end over the switcher.
+  function skinPress(e) { e.stopPropagation(); muteFace(); }
+  skinBox.addEventListener('mousedown', skinPress);
+  skinBox.addEventListener('touchstart', skinPress, false);
 
   /* ======================= Kid menu ======================= */
   var menuButtons = controls.getElementsByClassName('mbtn');
@@ -839,6 +1388,7 @@
     $('settingsPanel').style.display = '';
     $('setName').value = settings.name;
     $('setLang').value = settings.lang;
+    $('setSkin').value = settings.skin;
     $('setProxy').value = settings.proxy;
     $('setSubs').checked = !!settings.subs;
     $('setVoice').checked = !!settings.voice;
@@ -849,6 +1399,7 @@
     var n = $('setName').value.replace(/^\s+|\s+$/g, '');
     settings.name = n || DEFAULTS.name;
     settings.lang = $('setLang').value === 'uk' ? 'uk' : 'ru';
+    settings.skin = validSkin($('setSkin').value);
     settings.proxy = $('setProxy').value.replace(/^\s+|\s+$/g, '');
     settings.subs = $('setSubs').checked;
     settings.voice = $('setVoice').checked;
@@ -881,6 +1432,15 @@
     $('btnSupport').getElementsByClassName('lbl')[0].textContent = ui.support;
     $('btnJoke').getElementsByClassName('lbl')[0].textContent = ui.joke;
     $('ptt').getElementsByClassName('lbl')[0].textContent = ui.talk;
+    var i, id, opts = $('setSkin').options;
+    for (i = 0; i < skinPills.length; i++) {
+      id = skinPills[i].getAttribute('data-skin');
+      skinPills[i].getElementsByClassName('lbl')[0].textContent = ui.skins[id];
+    }
+    for (i = 0; i < opts.length; i++) opts[i].textContent = ui.skins[opts[i].value];
+    $('lblSkin').textContent = ui.skinDefault;
+    skinToggle.setAttribute('aria-label', ui.skinTitle);
+    applySkin(settings.skin);
     document.documentElement.lang = settings.lang;
     if (settings.subs) removeClass(body, 'nosubs'); else addClass(body, 'nosubs');
   }
@@ -895,7 +1455,8 @@
   setTimeout(function () { if (state === 'idle') say(pick('greeting')); }, 900);
 
   // Expose a tiny hook for automated checks.
-  window.AIBuddy = { setState: setState, getState: function () { return state; }, isHealthQuestion: isHealthQuestion };
+  window.AIBuddy = { setState: setState, getState: function () { return state; }, isHealthQuestion: isHealthQuestion,
+    setSkin: chooseSkin, getSkin: function () { return settings.skin; } };
 })();
 </script>
 </body>

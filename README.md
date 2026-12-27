@@ -59,6 +59,23 @@ Key principles:
     └── SPEC.md           # anonymized technical specification
 ```
 
+## Character skins
+
+Four switchable faces, drawn as inline SVG and animated by the same state machine:
+
+| Skin | RU | UK | Look |
+| --- | --- | --- | --- |
+| `monster` | Монстрик | Монстрик | Fluffy purple monster with big blue eyes |
+| `cat` | Котик | Котик | Orange/cream cat, green eyes, whiskers, `:3` mouth |
+| `bunny` | Зайка | Зайчик | Pink bunny shell with tall ears and starry purple eyes |
+| `anime` | Аниме | Аніме | Kawaii face with sparkly purple galaxy eyes, lashes and a joyful smile |
+
+Tap the pill in the top-left corner to choose a skin. The choice is saved in `localStorage`; the parent menu also has a default-skin selector.
+
+## Live demo
+
+The prototype is published with GitHub Pages: <https://redrock453.github.io/ai-buddy-companion/> (opens `app/`).
+
 ## Try the Stage 1 prototype
 
 No build step is required.
@@ -98,7 +115,7 @@ Copy `config/profile.example.json` to `config/profile.local.json` (git-ignored) 
 
 ## Roadmap
 
-- [x] **Stage 1 — Face + Touch + Offline.** Animated monster face (eyes + mouth), 5 states (`idle`, `listening`, `thinking`, `speaking`, `happy`), touch reactions, Push-to-Talk button, 4-button kid menu, offline RU/UK phrases, browser TTS fallback, hidden parent menu.
+- [x] **Stage 1 — Face + Touch + Offline.** Animated face (eyes + mouth) with 4 switchable skins (monster, cat, bunny, anime), 5 states (`idle`, `listening`, `thinking`, `speaking`, `happy`), touch reactions, Push-to-Talk button, 4-button kid menu, offline RU/UK phrases, browser TTS fallback, hidden parent menu.
 - [ ] **Stage 2 — Voice Proxy + Safety Filter.** Isolated backend proxy (STT → LLM → TTS), server-side safety filter before the LLM, session memory, loading the local profile, no keys on the device.
 - [ ] **Stage 3 — Kiosk & 3D Shell.** Kiosk/fullscreen mode on the tablet (no system bars, screen kept awake), performance tuning and static caching, battery and ventilation checks, 3D-printed monster bezel designed together with the child.
 
