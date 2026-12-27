@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b1020">
 <title>AI Buddy Companion</title>
+<link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.json">
 <style>
   html, body {
@@ -77,8 +78,10 @@
   .playful #skin-anime .eyes-happy, .petting #skin-anime .eyes-happy,
   .playful #skin-bunny .eyes-happy, .petting #skin-bunny .eyes-happy { opacity: 0; }
   .playful #skin-anime .p-norm, .petting #skin-anime .p-norm,
-  .playful #skin-bunny .p-norm, .petting #skin-bunny .p-norm { opacity: 0; }
-  .playful #skin-anime .p-star, .playful #skin-bunny .p-star { opacity: 1; }
+  .petting #skin-bunny .p-norm { opacity: 0; }
+  .playful #skin-anime .p-star { opacity: 1; }
+  /* bunny: pupils stay natural and round (no star pupils) */
+  .playful #skin-bunny .p-norm { opacity: 1; }
   .petting #skin-anime .p-star, .petting #skin-bunny .p-star { opacity: 0; }
   .petting #skin-anime .p-heart, .petting #skin-bunny .p-heart { opacity: 1; }
 
@@ -244,6 +247,35 @@
   #pinMsg { color: #ff7a7a; min-height: 20px; font-size: 14px; }
   .keys { display: inline-block; width: 240px; }
   .keys button { width: 70px; height: 54px; margin: 4px; font-size: 22px; background: #2a345c; }
+
+  /* ---------- Voice input mode pill (Stage 2) ---------- */
+  #modePill {
+    position: absolute; right: 2vw; bottom: 20.5vh; z-index: 6;
+    border: 0; border-radius: 20px; height: 40px; padding: 0 14px; min-width: 84px;
+    background: rgba(20,26,58,.78); color: #e8edff; font-size: 16px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.18);
+  }
+  #modePill.auto { background: #2e8b6a; box-shadow: 0 0 0 2px #9ff0cf; }
+  #modePill:active { opacity: .8; }
+  .mode-auto.state-listening #ptt { background: #2e8b6a; box-shadow: 0 3px 0 #1d5e47; }
+  @media (max-height: 420px) { #modePill { height: 32px; font-size: 13px; bottom: 21vh; } }
+  .panel textarea {
+    width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 10px; border: 1px solid #3a4670;
+    background: #0f1530; color: #fff; font-size: 16px; min-height: 64px; resize: vertical;
+    -webkit-user-select: text; user-select: text; font-family: inherit;
+  }
+  .panel .status { font-size: 13px; color: #9ff0cf; margin-top: 4px; min-height: 16px; }
+  .panel .testrow { display: -webkit-box; display: -webkit-flex; display: flex; }
+  .panel .testrow input { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; }
+  .panel .testrow button { margin-left: 8px; }
+
+  /* ---------- Auto-hide controls (only the living face stays on screen) ---------- */
+  #controls, #skins, #modePill {
+    -webkit-transition: opacity .45s ease; transition: opacity .45s ease;
+  }
+  body.ui-hidden #controls, body.ui-hidden #skins, body.ui-hidden #modePill {
+    opacity: 0; pointer-events: none;
+  }
 </style>
 </head>
 <body class="state-idle skin-monster">
@@ -365,9 +397,6 @@
         <ellipse cy="-3" rx="27" ry="32" fill="#170a42"/>
         <circle class="glint" cx="-20" cy="-27" r="18"/>
         <circle cx="25" cy="-32" r="9" fill="#f0c4ff"/>
-        <use xlink:href="#spark" transform="translate(26 6) scale(1.1)" fill="#fff"/>
-        <use xlink:href="#spark" transform="translate(-28 24) scale(.9)" fill="#ffe9a8"/>
-        <use xlink:href="#spark" transform="translate(2 46) scale(.7)" fill="#fff"/>
         <circle class="glint" cx="23" cy="34" r="7"/>
         <g fill="#fff"><circle cx="-42" cy="2" r="2.6"/><circle cx="44" cy="-14" r="2.4"/><circle cx="-14" cy="42" r="2.6"/><circle cx="2" cy="10" r="2.4"/><circle cx="4" cy="-46" r="2.4"/><circle cx="42" cy="24" r="2"/></g>
       </g>
@@ -671,6 +700,9 @@
     <button id="ptt"><span class="ico">🎙️</span><span class="lbl">Говорить</span></button>
   </div>
 
+  <!-- Voice input mode: ptt (push-to-talk) or auto (hands-free) -->
+  <button type="button" id="modePill" aria-live="polite"></button>
+
   <div id="corner" aria-hidden="true"></div>
 
   <!-- Skin switcher; avatars are cloned into the toggle by JS -->
@@ -712,6 +744,13 @@
       <select id="setSkin"><option value="monster">Монстрик</option><option value="anime">Аниме</option><option value="cat">Котик</option><option value="bunny">Зайка</option></select>
       <label id="lblProxy">Адрес backend-прокси (этап 2, можно оставить пустым)</label>
       <input type="text" id="setProxy" placeholder="https://…">
+      <div class="status" id="proxyStatus"></div>
+      <label id="lblListenMode" for="setListenMode">Режим голосового ввода</label>
+      <select id="setListenMode"><option value="ptt">Нажми говорить</option><option value="auto">Сам слышит</option></select>
+      <label id="lblCustomPrompt" for="setCustomPrompt">Доп. системный промпт под ребёнка</label>
+      <textarea id="setCustomPrompt" maxlength="2000" placeholder=""></textarea>
+      <label id="lblTestPhrase" for="setTestPhrase">Проверить фразу (текстом)</label>
+      <div class="testrow"><input type="text" id="setTestPhrase" maxlength="300"><button type="button" id="setTestSend">Отправить</button></div>
       <div class="row"><label><input type="checkbox" id="setSubs"> <span id="lblSubs">Показывать субтитры</span></label></div>
       <div class="row"><label><input type="checkbox" id="setVoice"> <span id="lblVoice">Голос включён</span></label></div>
       <label id="lblPin">Новый PIN (4 цифры, оставьте пустым, чтобы не менять)</label>
@@ -739,8 +778,12 @@
         uk: ['Привіт! Я {name}, твій маленький друг!', 'Ура, ти прийшов! Давай гратися!']
       },
       pet: {
-        ru: ['Мррр... как приятно!', 'Ой, щекотно! Ещё погладь!', 'Ты самый лучший гладильщик!'],
-        uk: ['Мррр... як приємно!', 'Ой, лоскітно! Ще погладь!', 'Ти найкращий гладильник!']
+        ru: ['Хи-хи, щекотно!', 'Ой, как приятно!', 'Ещё погладь!', 'Ты самый лучший гладильщик!'],
+        uk: ['Хі-хі, лоскітно!', 'Ой, як приємно!', 'Ще погладь!', 'Ти найкращий гладильник!']
+      },
+      pet_cat: {
+        ru: ['Мррр... как приятно!', 'Мур-мур! Ещё погладь!', 'Мррр, ты самый лучший гладильщик!'],
+        uk: ['Мррр... як приємно!', 'Мур-мур! Ще погладь!', 'Мррр, ти найкращий гладильник!']
       },
       poke: {
         ru: ['Хи-хи-хи! Ты меня поймал!', 'Ой! А я тебя сейчас рассмешу!', 'Бу! Не ожидал?'],
@@ -815,9 +858,13 @@
 
   var UI = {
     ru: { story: 'Сказка', game: 'Игра', support: 'Поддержка', joke: 'Смешинка', talk: 'Говорить', listen: 'Слушаю…',
-      skinTitle: 'Выбрать персонажа', skinDefault: 'Персонаж по умолчанию', skins: { monster: 'Монстрик', anime: 'Аниме', cat: 'Котик', bunny: 'Зайка' } },
+      skinTitle: 'Выбрать персонажа', skinDefault: 'Персонаж по умолчанию', skins: { monster: 'Монстрик', anime: 'Аниме', cat: 'Котик', bunny: 'Зайка' },
+      modePtt: '🎙️ Нажми говорить', modeAuto: '👂 Сам слышит', noAuto: 'На этом устройстве нет распознавания речи — работает режим «Нажми говорить».',
+      proxyOk: 'Прокси подключён: живой диалог и голос.', proxyOff: 'Прокси не найден: офлайн-фразы и голос браузера.' },
     uk: { story: 'Казка', game: 'Гра', support: 'Підтримка', joke: 'Смішинка', talk: 'Говорити', listen: 'Слухаю…',
-      skinTitle: 'Обрати персонажа', skinDefault: 'Персонаж за замовчуванням', skins: { monster: 'Монстрик', anime: 'Аніме', cat: 'Котик', bunny: 'Зайчик' } }
+      skinTitle: 'Обрати персонажа', skinDefault: 'Персонаж за замовчуванням', skins: { monster: 'Монстрик', anime: 'Аніме', cat: 'Котик', bunny: 'Зайчик' },
+      modePtt: '🎙️ Натисни і говори', modeAuto: '👂 Сам чує', noAuto: 'На цьому пристрої немає розпізнавання мовлення — працює режим «Натисни і говори».',
+      proxyOk: 'Проксі підключено: живий діалог і голос.', proxyOff: 'Проксі не знайдено: офлайн-фрази та голос браузера.' }
   };
   var SKINS = ['monster', 'anime', 'cat', 'bunny'];
   function validSkin(id) {
@@ -827,7 +874,8 @@
 
   /* ======================= Settings (localStorage) ======================= */
   var STORE_KEY = 'aiBuddySettings';
-  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234', skin: 'monster' };
+  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234', skin: 'monster',
+    listenMode: 'ptt', customPrompt: '' };
   var settings = loadSettings();
 
   function loadSettings() {
@@ -842,6 +890,9 @@
     } catch (e) { /* storage unavailable: use defaults */ }
     if (s.lang !== 'uk') s.lang = 'ru';
     s.skin = validSkin(s.skin);
+    if (s.listenMode !== 'auto') s.listenMode = 'ptt';
+    s.customPrompt = String(s.customPrompt || '');
+    s.proxy = String(s.proxy || '');
     return s;
   }
   function saveSettings() {
@@ -1012,7 +1063,132 @@
     subsTimer = setTimeout(function () { removeClass(subs, 'show'); }, ms || 4000);
   }
 
-  /* ======================= Voice (speechSynthesis) ======================= */
+  /* ======================= Stage 2 proxy (DeepSeek + Edge TTS) ======================= */
+  var proxyBase = null;      // '' = same origin, string = configured URL, null = none reachable
+  var proxyCheckedAt = 0;
+  var chatHistory = [];
+  var audioEl = null;
+  var audioUrl = null;
+  var audioUnlocked = false;
+  var speakSeq = 0;
+
+  function trimSlash(u) { return String(u || '').replace(/^\s+|\s+$/g, '').replace(/\/+$/, ''); }
+
+  function xhrJson(method, url, body, timeout, cb) {
+    var x;
+    try { x = new XMLHttpRequest(); } catch (e) { cb(0, null); return null; }
+    var finished = false;
+    function finish(status, data) { if (finished) return; finished = true; cb(status, data); }
+    try {
+      x.open(method, url, true);
+      x.timeout = timeout;
+      if (body !== null) x.setRequestHeader('Content-Type', 'application/json');
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var data = null;
+        try { data = JSON.parse(x.responseText); } catch (e) { data = null; }
+        finish(x.status, data);
+      };
+      x.ontimeout = function () { finish(0, null); };
+      x.onerror = function () { finish(0, null); };
+      x.send(body !== null ? JSON.stringify(body) : null);
+    } catch (e) { finish(0, null); }
+    return x;
+  }
+
+  function xhrBlob(url, body, timeout, cb) {
+    var x;
+    try { x = new XMLHttpRequest(); } catch (e) { cb(0, null); return null; }
+    var finished = false;
+    function finish(status, blob) { if (finished) return; finished = true; cb(status, blob); }
+    try {
+      x.open('POST', url, true);
+      x.timeout = timeout;
+      x.responseType = 'blob';
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        finish(x.status, x.response);
+      };
+      x.ontimeout = function () { finish(0, null); };
+      x.onerror = function () { finish(0, null); };
+      x.send(JSON.stringify(body));
+    } catch (e) { finish(0, null); }
+    return x;
+  }
+
+  function probeProxy(base, cb) {
+    xhrJson('GET', base + '/health', null, 2500, function (status, data) {
+      cb(status === 200 && data && data.ok === true);
+    });
+  }
+
+  // Chooses the proxy: the URL saved in the parent menu, otherwise the same origin
+  // (when the page is served by proxy/server.py). Result cached for 60 s when offline.
+  function detectProxy(cb, force) {
+    var configured = trimSlash(settings.proxy);
+    var candidate = configured;
+    if (!candidate && (location.protocol === 'http:' || location.protocol === 'https:')) candidate = '';
+    if (!configured && candidate !== '') { proxyBase = null; cb(null); return; }
+    if (!force && proxyBase === null && proxyCheckedAt && Date.now() - proxyCheckedAt < 60000) { cb(null); return; }
+    if (!force && proxyBase !== null && Date.now() - proxyCheckedAt < 60000) { cb(proxyBase); return; }
+    probeProxy(candidate, function (ok) {
+      proxyCheckedAt = Date.now();
+      proxyBase = ok ? candidate : null;
+      cb(proxyBase);
+    });
+  }
+
+  function pushHistory(role, content) {
+    chatHistory.push({ role: role, content: String(content) });
+    while (chatHistory.length > 10) chatHistory.shift();
+  }
+
+  /* Plays MP3 from the proxy. Calls ok() when playback starts, fail() if it cannot play. */
+  function playProxyAudio(base, text, seq, onStart, onEnd, fail) {
+    xhrBlob(base + '/api/tts', { text: text, lang: settings.lang }, 50000, function (status, blob) {
+      if (seq !== speakSeq) return;
+      if (status !== 200 || !blob || !blob.size || !window.URL || !URL.createObjectURL) { fail(); return; }
+      try {
+        stopAudio();
+        audioUrl = URL.createObjectURL(blob);
+        audioEl = new Audio(audioUrl);
+        audioEl.onended = function () { if (seq === speakSeq) onEnd(); };
+        audioEl.onerror = function () { if (seq === speakSeq) { stopAudio(); fail(); } };
+        var pr = audioEl.play();
+        if (pr && pr.then) {
+          pr.then(function () { if (seq === speakSeq) onStart(); }, function () { if (seq === speakSeq) { stopAudio(); fail(); } });
+        } else {
+          onStart();
+        }
+      } catch (e) { fail(); }
+    });
+  }
+
+  function stopAudio() {
+    if (audioEl) {
+      try { audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } catch (e) {}
+      audioEl = null;
+    }
+    if (audioUrl && window.URL && URL.revokeObjectURL) { try { URL.revokeObjectURL(audioUrl); } catch (e) {} }
+    audioUrl = null;
+  }
+
+  // Mobile browsers allow audio only after a user gesture: unlock on the first touch.
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      var a = new Audio();
+      a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      var pr = a.play();
+      if (pr && pr.then) pr.then(function () {}, function () {});
+    } catch (e) {}
+  }
+  document.addEventListener('touchstart', unlockAudio, false);
+  document.addEventListener('mousedown', unlockAudio, false);
+
+  /* ======================= Voice (proxy TTS, fallback: speechSynthesis) ======================= */
   var speaking = false;
   var speakGuard = null;
   var ttsBroken = false;
@@ -1030,20 +1206,48 @@
 
   function estimateMs(text) { return Math.max(1500, text.length * 75); }
 
+  function stopSpeaking() {
+    speakSeq++;
+    stopAudio();
+    if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+    if (speakGuard) { clearTimeout(speakGuard); speakGuard = null; }
+    speaking = false;
+  }
+
   function say(text, afterState) {
     text = String(text).replace(/\{name\}/g, settings.name);
+    speakSeq++;
+    var seq = speakSeq;
+    stopAudio();
     showSubs(text, estimateMs(text) + 1500);
     setState('speaking');
     speaking = true;
     if (speakGuard) clearTimeout(speakGuard);
 
     function done() {
-      if (!speaking) return;
+      if (!speaking || seq !== speakSeq) return;
       speaking = false;
+      stopAudio();
       if (speakGuard) { clearTimeout(speakGuard); speakGuard = null; }
       if (afterState) setState(afterState, 2200); else setState('idle');
+      scheduleAutoResume();
     }
 
+    if (settings.voice && proxyBase !== null) {
+      speakGuard = setTimeout(done, 25000);
+      playProxyAudio(proxyBase, text, seq, function () {
+        // Audio started: keep the mouth moving until it really ends.
+        if (speakGuard) clearTimeout(speakGuard);
+        speakGuard = setTimeout(done, Math.max(20000, estimateMs(text) * 3));
+      }, done, function () { browserSay(text, seq, done); });
+      return;
+    }
+    browserSay(text, seq, done);
+  }
+
+  function browserSay(text, seq, done) {
+    if (seq !== speakSeq) return;
+    if (speakGuard) clearTimeout(speakGuard);
     var usedTts = false;
     var startedAt = Date.now();
     if (settings.voice && ttsBroken) { /* engine failed before: timed subtitles only */ }
@@ -1142,7 +1346,7 @@
   function pet() {
     addClass(body, 'petting');
     setState('happy', 3200);
-    say(pick('pet'), 'happy');
+    say(pick(settings.skin === 'cat' ? 'pet_cat' : 'pet'), 'happy');
     setTimeout(function () { removeClass(body, 'petting'); }, 3400);
   }
   function poke() {
@@ -1225,6 +1429,60 @@
   skinBox.addEventListener('mousedown', skinPress);
   skinBox.addEventListener('touchstart', skinPress, false);
 
+  /* ======================= Dialogue: proxy chat with offline fallback ======================= */
+  var MENU_PROMPTS = {
+    stories: { ru: 'Расскажи мне короткую добрую сказку.', uk: 'Розкажи мені коротку добру казку.' },
+    games: { ru: 'Давай поиграем! Предложи мне игру или загадку.', uk: 'Давай пограємо! Запропонуй мені гру або загадку.' },
+    support: { ru: 'Поддержи меня, скажи что-нибудь доброе и тёплое.', uk: 'Підтримай мене, скажи щось добре і тепле.' },
+    jokes: { ru: 'Расскажи мне короткую смешную шутку.', uk: 'Розкажи мені короткий смішний жарт.' }
+  };
+  var chatSeq = 0;
+
+  function offlineAnswer(kind, heardText) {
+    if (kind && kind !== 'heard') return pick(kind);
+    if (heardText) return pick('heard').replace('{text}', heardText);
+    return pick('listen_reply');
+  }
+
+  // kind: stories | games | support | jokes | heard
+  function respond(kind, text) {
+    chatSeq++;
+    var seq = chatSeq;
+    var userText = kind === 'heard' ? String(text || '') : MENU_PROMPTS[kind][settings.lang];
+    if (kind === 'heard' && !userText) { say(pick('listen_reply'), 'happy'); return; }
+    setState('thinking');
+    detectProxy(function (base) {
+      if (seq !== chatSeq) return;
+      if (base === null) { offlineRespond(kind, userText); return; }
+      xhrJson('POST', base + '/api/chat', {
+        text: userText,
+        lang: settings.lang,
+        companion_name: settings.name,
+        history: chatHistory,
+        custom_prompt: settings.customPrompt || ''
+      }, 35000, function (status, data) {
+        if (seq !== chatSeq) return;
+        if (status !== 200 || !data || !data.reply) {
+          if (status === 0) { proxyBase = null; proxyCheckedAt = Date.now(); }
+          offlineRespond(kind, userText);
+          return;
+        }
+        if (kind === 'heard') pushHistory('user', userText);
+        pushHistory('assistant', data.reply);
+        if (kind === 'jokes' || kind === 'games') addClass(body, 'playful');
+        say(data.reply, data.safety_triggered || kind === 'support' ? 'happy' : null);
+        setTimeout(function () { removeClass(body, 'playful'); }, 3500);
+      });
+    });
+  }
+
+  function offlineRespond(kind, userText) {
+    if (kind === 'heard' && isHealthQuestion(userText)) { safetyRedirect(); return; }
+    if (kind === 'jokes' || kind === 'games') addClass(body, 'playful');
+    say(offlineAnswer(kind, userText), kind === 'support' ? 'happy' : null);
+    setTimeout(function () { removeClass(body, 'playful'); }, 3500);
+  }
+
   /* ======================= Kid menu ======================= */
   var menuButtons = controls.getElementsByClassName('mbtn');
   for (var mi = 0; mi < menuButtons.length; mi++) {
@@ -1233,13 +1491,8 @@
         if (state === 'listening') stopListening();
         var kind = btn.getAttribute('data-kind');
         removeClass(body, 'playful');
-        if (kind === 'jokes' || kind === 'games') addClass(body, 'playful');
-        setState('thinking');
-        setTimeout(function () {
-          if (kind === 'jokes') addClass(body, 'playful');
-          say(pick(kind), kind === 'support' ? 'happy' : null);
-          setTimeout(function () { removeClass(body, 'playful'); }, 3500);
-        }, 600);
+        stopSpeaking();
+        respond(kind, '');
       });
     })(menuButtons[mi]);
   }
@@ -1253,26 +1506,25 @@
   function stopListening() {
     if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
     if (recog) { try { recog.abort(); } catch (e) {} recog = null; }
+    if (autoRecog) stopAuto();
     if (state === 'listening') setState('idle');
   }
 
   function handleHeard(text) {
     if (hardListenTimer) { clearTimeout(hardListenTimer); hardListenTimer = null; }
+    text = String(text || '').replace(/^\s+|\s+$/g, '');
     setState('thinking');
-    setTimeout(function () {
-      if (isHealthQuestion(text)) { safetyRedirect(); return; }
-      var reply;
-      if (text) reply = pick('heard').replace('{text}', text);
-      else reply = pick('listen_reply');
-      say(reply, 'happy');
-    }, 700);
+    setTimeout(function () { respond('heard', text); }, 300);
   }
 
   function startListening() {
+    if (autoRecog) stopAuto();
     if (state === 'listening') { stopListening(); return; }
+    stopSpeaking();
     if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
     speaking = false;
     setState('listening');
+    showUi();
     showSubs(UI[settings.lang].listen, 5000);
 
     if (SR) {
@@ -1319,7 +1571,135 @@
     // No recognition available: pretend to listen, then answer offline.
     listenTimer = setTimeout(function () { listenTimer = null; handleHeard(''); }, 2200);
   }
-  $('ptt').addEventListener('click', startListening);
+  $('ptt').addEventListener('click', function () {
+    if (settings.listenMode === 'auto' && SR && !autoBlocked) {
+      // In hands-free mode the mic button pauses / resumes listening.
+      autoPausedByUser = !autoPausedByUser;
+      if (autoPausedByUser) stopAuto(); else syncAuto();
+      return;
+    }
+    startListening();
+  });
+
+  /* ======================= Hands-free mode («Сам слышит») ======================= */
+  var autoRecog = null;
+  var autoRunning = false;
+  var autoPausedByUser = false;
+  var autoRestartTimer = null;
+  var autoResumeTimer = null;
+  var autoBlocked = false; // permission denied etc.
+
+  function overlayOpen() { return hasClass(overlay, 'show'); }
+
+  function autoWanted() {
+    return settings.listenMode === 'auto' && !!SR && !autoPausedByUser && !autoBlocked;
+  }
+
+  function autoCanListen() {
+    return autoWanted() && !speaking && !audioEl && state !== 'speaking' && state !== 'thinking' &&
+      !overlayOpen() && !recog;
+  }
+
+  function stopAuto() {
+    if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer = null; }
+    if (autoRecog) {
+      var r = autoRecog;
+      autoRecog = null;
+      try { r.onend = null; r.onresult = null; r.onerror = null; r.abort(); } catch (e) {}
+    }
+    autoRunning = false;
+    if (state === 'listening' && settings.listenMode === 'auto') setState('idle');
+  }
+
+  function startAuto() {
+    if (autoRunning || !autoCanListen()) return;
+    var r;
+    try {
+      r = new SR();
+      r.lang = settings.lang === 'uk' ? 'uk-UA' : 'ru-RU';
+      r.continuous = true;
+      r.interimResults = false;
+      r.maxAlternatives = 1;
+      r.onresult = function (ev) {
+        if (autoRecog !== r) return;
+        // Never react to the companion's own voice.
+        if (speaking || state === 'speaking' || state === 'thinking') return;
+        var text = '';
+        try {
+          var res = ev.results[ev.results.length - 1];
+          if (res.isFinal === false) return;
+          text = res[0].transcript || '';
+        } catch (e) {}
+        text = String(text).replace(/^\s+|\s+$/g, '');
+        if (!text) return;
+        stopAuto();
+        handleHeard(text);
+      };
+      r.onerror = function (ev) {
+        var err = ev && ev.error;
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          autoBlocked = true;
+          showSubs(UI[settings.lang].noAuto, 5000);
+        }
+      };
+      r.onend = function () {
+        if (autoRecog !== r) return;
+        autoRecog = null;
+        autoRunning = false;
+        if (autoCanListen()) {
+          autoRestartTimer = setTimeout(function () { autoRestartTimer = null; startAuto(); }, 350);
+        } else if (state === 'listening') {
+          setState('idle');
+        }
+      };
+      autoRecog = r;
+      autoRunning = true;
+      r.start();
+      if (state === 'idle' || state === 'happy') setState('listening');
+    } catch (e) {
+      autoRecog = null;
+      autoRunning = false;
+    }
+  }
+
+  function syncAuto() {
+    if (!autoWanted()) { if (autoRunning || autoRecog) stopAuto(); return; }
+    if (autoCanListen()) startAuto();
+    else if ((autoRunning || autoRecog) && (speaking || audioEl || state === 'speaking' || state === 'thinking' || overlayOpen())) stopAuto();
+  }
+
+  function scheduleAutoResume() {
+    if (!autoWanted()) return;
+    if (autoResumeTimer) clearTimeout(autoResumeTimer);
+    // Small gap after speech ends so the tail of the voice is not picked up.
+    autoResumeTimer = setTimeout(function () { autoResumeTimer = null; syncAuto(); }, 600);
+  }
+
+  function setListenMode(mode) {
+    settings.listenMode = mode === 'auto' ? 'auto' : 'ptt';
+    autoPausedByUser = false;
+    saveSettings();
+    updateModeUi();
+    if (settings.listenMode === 'auto' && !SR) showSubs(UI[settings.lang].noAuto, 5000);
+    if (settings.listenMode === 'ptt') stopAuto();
+    syncAuto();
+  }
+
+  function updateModeUi() {
+    var ui = UI[settings.lang];
+    var pill = $('modePill');
+    var auto = settings.listenMode === 'auto';
+    pill.textContent = auto ? ui.modeAuto : ui.modePtt;
+    if (auto) { addClass(pill, 'auto'); addClass(body, 'mode-auto'); }
+    else { removeClass(pill, 'auto'); removeClass(body, 'mode-auto'); }
+  }
+
+  $('modePill').addEventListener('click', function () {
+    muteFace();
+    setListenMode(settings.listenMode === 'auto' ? 'ptt' : 'auto');
+  });
+  $('modePill').addEventListener('mousedown', stopFaceTouch);
+  $('modePill').addEventListener('touchstart', stopFaceTouch, false);
 
   /* ======================= Parent menu ======================= */
   var corner = $('corner');
@@ -1328,6 +1708,7 @@
 
   function pressStart(e) {
     e.stopPropagation();
+    showUi();
     if (pressTimer) clearTimeout(pressTimer);
     pressTimer = setTimeout(function () { pressTimer = null; openPin(); }, 5000);
   }
@@ -1350,6 +1731,8 @@
     $('pinDots').textContent = s;
   }
   function openPin() {
+    showUi(); // controls stay visible while the parent menu is open
+    stopAuto();
     pinEntry = '';
     $('pinMsg').textContent = '';
     renderDots();
@@ -1381,7 +1764,7 @@
       })(labels[i]);
     }
   })();
-  $('pinCancel').addEventListener('click', closeOverlay);
+  $('pinCancel').addEventListener('click', function () { closeOverlay(); scheduleAutoResume(); });
 
   function openSettings() {
     $('pinPanel').style.display = 'none';
@@ -1390,17 +1773,27 @@
     $('setLang').value = settings.lang;
     $('setSkin').value = settings.skin;
     $('setProxy').value = settings.proxy;
+    $('setListenMode').value = settings.listenMode;
+    $('setCustomPrompt').value = settings.customPrompt || '';
+    $('setTestPhrase').value = '';
+    $('proxyStatus').textContent = '';
+    detectProxy(function (base) {
+      $('proxyStatus').textContent = base !== null ? UI[settings.lang].proxyOk : UI[settings.lang].proxyOff;
+    }, true);
     $('setSubs').checked = !!settings.subs;
     $('setVoice').checked = !!settings.voice;
     $('setPin').value = '';
   }
-  $('setCancel').addEventListener('click', closeOverlay);
+  $('setCancel').addEventListener('click', function () { closeOverlay(); scheduleAutoResume(); });
   $('setSave').addEventListener('click', function () {
     var n = $('setName').value.replace(/^\s+|\s+$/g, '');
     settings.name = n || DEFAULTS.name;
     settings.lang = $('setLang').value === 'uk' ? 'uk' : 'ru';
     settings.skin = validSkin($('setSkin').value);
     settings.proxy = $('setProxy').value.replace(/^\s+|\s+$/g, '');
+    settings.listenMode = $('setListenMode').value === 'auto' ? 'auto' : 'ptt';
+    settings.customPrompt = String($('setCustomPrompt').value || '').slice(0, 2000);
+    proxyCheckedAt = 0;
     settings.subs = $('setSubs').checked;
     settings.voice = $('setVoice').checked;
     var p = $('setPin').value;
@@ -1411,6 +1804,15 @@
     saveSettings();
     applySettings();
     closeOverlay();
+    autoPausedByUser = false;
+    syncAuto();
+  });
+  $('setTestSend').addEventListener('click', function () {
+    var t = String($('setTestPhrase').value || '').replace(/^\s+|\s+$/g, '');
+    if (!t) return;
+    closeOverlay();
+    stopSpeaking();
+    respond('heard', t);
   });
   $('setReset').addEventListener('click', function () {
     var k;
@@ -1439,6 +1841,16 @@
     }
     for (i = 0; i < opts.length; i++) opts[i].textContent = ui.skins[opts[i].value];
     $('lblSkin').textContent = ui.skinDefault;
+    var uk = settings.lang === 'uk';
+    $('lblProxy').textContent = uk ? 'Адреса backend-проксі (можна залишити порожнім, якщо сторінку відкрито з самого проксі)'
+      : 'Адрес backend-прокси (можно оставить пустым, если страница открыта с самого прокси)';
+    $('lblListenMode').textContent = uk ? 'Режим голосового вводу' : 'Режим голосового ввода';
+    $('setListenMode').options[0].textContent = uk ? 'Натисни і говори' : 'Нажми говорить';
+    $('setListenMode').options[1].textContent = uk ? 'Сам чує' : 'Сам слышит';
+    $('lblCustomPrompt').textContent = uk ? 'Додатковий системний промпт' : 'Доп. системный промпт под ребёнка';
+    $('lblTestPhrase').textContent = uk ? 'Перевірити фразу (текстом)' : 'Проверить фразу (текстом)';
+    $('setTestSend').textContent = uk ? 'Надіслати' : 'Отправить';
+    updateModeUi();
     skinToggle.setAttribute('aria-label', ui.skinTitle);
     applySkin(settings.skin);
     document.documentElement.lang = settings.lang;
@@ -1447,16 +1859,62 @@
 
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+  /* ======================= Auto-hide controls ======================= */
+  var UI_HIDE_MS = 4000;
+  var uiHideTimer = null;
+  var uiPointerDown = false;
+
+  function uiMustStay() {
+    return hasClass(overlay, 'show') || state === 'listening' || uiPointerDown;
+  }
+  function hideUi() {
+    uiHideTimer = null;
+    if (uiMustStay()) { scheduleUiHide(); return; }
+    openSkinList(false);
+    addClass(body, 'ui-hidden');
+  }
+  function scheduleUiHide() {
+    if (uiHideTimer) clearTimeout(uiHideTimer);
+    uiHideTimer = setTimeout(hideUi, UI_HIDE_MS);
+  }
+  function showUi() {
+    removeClass(body, 'ui-hidden');
+    scheduleUiHide();
+  }
+  function uiActivity() { showUi(); }
+  function uiDown() { uiPointerDown = true; showUi(); }
+  function uiUp() { uiPointerDown = false; scheduleUiHide(); }
+
+  document.addEventListener('pointermove', uiActivity, false);
+  document.addEventListener('mousemove', uiActivity, false);
+  document.addEventListener('touchstart', uiDown, false);
+  document.addEventListener('mousedown', uiDown, false);
+  document.addEventListener('touchend', uiUp, false);
+  document.addEventListener('touchcancel', uiUp, false);
+  document.addEventListener('mouseup', uiUp, false);
+  document.addEventListener('keydown', uiActivity, false);
+
   /* ======================= Start ======================= */
   applySettings();
   setState('idle');
   frame();
   if (window.speechSynthesis && speechSynthesis.getVoices) { try { speechSynthesis.getVoices(); } catch (e) {} }
-  setTimeout(function () { if (state === 'idle') say(pick('greeting')); }, 900);
+  updateModeUi();
+  scheduleUiHide();
+  detectProxy(function () {
+    setTimeout(function () {
+      if (state === 'idle') say(pick('greeting'));
+      scheduleAutoResume();
+    }, 900);
+  }, true);
+  if (settings.listenMode === 'auto' && !SR) setTimeout(function () { showSubs(UI[settings.lang].noAuto, 5000); }, 3500);
 
   // Expose a tiny hook for automated checks.
   window.AIBuddy = { setState: setState, getState: function () { return state; }, isHealthQuestion: isHealthQuestion,
-    setSkin: chooseSkin, getSkin: function () { return settings.skin; } };
+    setSkin: chooseSkin, getSkin: function () { return settings.skin; },
+    respond: respond, getProxy: function () { return proxyBase; }, getListenMode: function () { return settings.listenMode; },
+    setListenMode: setListenMode, isAutoRunning: function () { return autoRunning; }, isSpeaking: function () { return speaking; },
+    isUiHidden: function () { return hasClass(body, 'ui-hidden'); } };
 })();
 </script>
 </body>

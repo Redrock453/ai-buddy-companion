@@ -1,0 +1,2 @@
+# Only dependency beyond the Python 3 standard library:
+edge-tts>=7.0

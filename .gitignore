@@ -8,3 +8,13 @@ secrets/
 # Dependencies and OS junk
 node_modules/
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+proxy/safety.local.json
+
+# Keep the example env file
+!.env.example
+!proxy/.env.example

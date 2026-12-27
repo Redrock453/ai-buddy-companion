@@ -6,7 +6,7 @@
 
 **Самодельный интерактивный ИИ-компаньон для детей** — старый планшет или телефон в 3D-печатном корпусе-монстрике с большой анимированной мордочкой, реакциями на касания и дружелюбным голосом.
 
-> Status: **Stage 1 prototype** — animated face, touch reactions and offline phrases. No network calls, no keys.
+> Status: **Stage 2** — animated face plus an isolated local backend proxy (DeepSeek chat + Edge TTS) with a code-level safety filter. Without the proxy the app still works offline with built-in phrases. No keys in the browser or the repository.
 >
 > The companion is a toy and a friendly conversation partner. It is **not a medical device**: it gives no medical advice and redirects health questions to parents or a doctor.
 
@@ -51,8 +51,15 @@ Key principles:
 ├── README.md
 ├── LICENSE
 ├── app/
-│   ├── index.html        # Stage 1 prototype: face, touch, menu, offline voice, parent menu
+│   ├── index.html        # Face, touch, skins, voice modes, offline fallback, parent menu
 │   └── manifest.json     # PWA manifest
+├── proxy/
+│   ├── server.py         # Stage 2 proxy: serves app/ + /health, /api/chat, /api/tts
+│   ├── safety.py         # Pre-LLM safety filter + post-LLM reply check
+│   ├── tts.py            # Pluggable TTS (default: edge-tts; Piper/XTTS can be added)
+│   ├── test_proxy.py     # Unit tests (no network)
+│   ├── requirements.txt  # edge-tts
+│   └── .env.example      # Environment variables (no secrets)
 ├── config/
 │   └── profile.example.json   # generic companion profile template (copy to profile.local.json)
 └── docs/
@@ -113,10 +120,55 @@ Settings: companion name, language (RU/UK), backend proxy URL (for Stage 2), sub
 
 Copy `config/profile.example.json` to `config/profile.local.json` (git-ignored) and adapt the companion name, language, voice settings, safety redirect phrases and offline content to your child. The Stage 1 prototype ships with the same generic defaults built in; loading a profile file is planned for Stage 2.
 
+## Stage 2 quickstart (DeepSeek + Edge TTS)
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r proxy/requirements.txt
+export DEEPSEEK_API_KEY=...        # read only from the environment, never committed
+python3 proxy/server.py           # http://localhost:8787/
+```
+
+Open <http://localhost:8787/> in a browser. The page detects the proxy on the same origin automatically.
+If the page is opened from somewhere else (for example GitHub Pages), put the proxy address in the parent menu
+(hold the top-right corner for 5 s, PIN). If the proxy is not reachable, the companion falls back to offline phrases
+and the browser `speechSynthesis` voice.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | `{ok, llm_configured, tts_provider, model}` |
+| `POST /api/chat` | `{text, lang, companion_name, history, custom_prompt}` → `{reply, mood, safety_triggered, source}` |
+| `POST /api/tts` | `{text, lang}` → `audio/mpeg` (503 JSON if TTS is unavailable, the app then uses the browser voice) |
+
+Environment variables (see `proxy/.env.example`): `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` (default `deepseek-flash`),
+`AI_BUDDY_HOST` (default loopback only), `AI_BUDDY_PORT` (default `8787`), `TTS_PROVIDER` (`edge`),
+`EDGE_VOICE_RU` (`ru-RU-SvetlanaNeural`), `EDGE_VOICE_UK` (`uk-UA-PolinaNeural`), `EDGE_PITCH` (`+12Hz`), `EDGE_RATE` (`+5%`).
+
+Safety: `proxy/safety.py` checks every phrase **before** the LLM. Health, dosage, emergency, self-harm and
+secret-keeping phrases get a fixed warm redirect to parents or a doctor, and the LLM is not called.
+The model answer is checked again afterwards. Optional extra keywords can go into a git-ignored `proxy/safety.local.json`.
+The optional parent «custom prompt» is appended **after** the built-in safety rules, so it cannot override them.
+
+Tests: `python3 proxy/test_proxy.py`.
+
+### Voice input modes
+
+- **Нажми говорить / Натисни і говори** (Push-to-Talk, default).
+- **Сам слышит / Сам чує** (hands-free): continuous listening that pauses while the companion speaks and resumes afterwards.
+  If speech recognition is unavailable, the app shows a short note and uses Push-to-Talk.
+
+Switch modes with the small pill next to the microphone button or in the parent menu.
+
+### Auto-hiding controls
+
+All buttons (kid menu, microphone, skin switcher, mode pill) fade out after about 4 seconds of inactivity,
+so only the living face (and subtitles) stays on screen. Any touch, tap, mouse movement or key press brings them back.
+They stay visible while the parent menu is open or while listening.
+
 ## Roadmap
 
 - [x] **Stage 1 — Face + Touch + Offline.** Animated face (eyes + mouth) with 4 switchable skins (monster, cat, bunny, anime), 5 states (`idle`, `listening`, `thinking`, `speaking`, `happy`), touch reactions, Push-to-Talk button, 4-button kid menu, offline RU/UK phrases, browser TTS fallback, hidden parent menu.
-- [ ] **Stage 2 — Voice Proxy + Safety Filter.** Isolated backend proxy (STT → LLM → TTS), server-side safety filter before the LLM, session memory, loading the local profile, no keys on the device.
+- [x] **Stage 2 — Voice Proxy + Safety Filter.** Isolated backend proxy (STT → LLM → TTS), server-side safety filter before the LLM, session memory, loading the local profile, no keys on the device.
 - [ ] **Stage 3 — Kiosk & 3D Shell.** Kiosk/fullscreen mode on the tablet (no system bars, screen kept awake), performance tuning and static caching, battery and ventilation checks, 3D-printed monster bezel designed together with the child.
 
 ## Privacy
