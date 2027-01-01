@@ -49,7 +49,7 @@ var NEEDS = ['hunger', 'fun', 'energy'];
 var MOODS = ['happy', 'content', 'sad', 'sleepy', 'missing'];
 
 /* ---------- 0. експорт ---------- */
-['create', 'advance', 'feed', 'play', 'pet', 'visit', 'mood', 'serialize', 'deserialize'].forEach(function (k) {
+['create', 'advance', 'feed', 'play', 'pet', 'sleep', 'visit', 'mood', 'serialize', 'deserialize'].forEach(function (k) {
   ok(typeof P[k] === 'function', 'експортовано функцію ' + k);
 });
 ok(JSON.stringify(P.SKINS) === JSON.stringify(['monster', 'anime', 'cat', 'bunny']),
@@ -94,9 +94,10 @@ ok(away24.needs.hunger < 100 && away24.needs.fun < 100 && away24.needs.energy < 
 
 /* ---------- 3. межі 0..100 ---------- */
 var year = P.advance(s0, T0 + 365 * 24 * HOUR);
-NEEDS.forEach(function (k) {
-  ok(year.needs[k] === 0, k + ' сідає до нуля і не падає нижче');
-});
+ok(year.needs.hunger === 0 && year.needs.fun === 0,
+   'ситість і веселість сідають до нуля і не падають нижче');
+ok(year.needs.energy === P.SLEEP_MAX,
+   'енергія за рік не нуль: виснажений спить і висплюється частково');
 
 var low = P.advance(s0, T0 + 10 * HOUR);
 var fed = P.feed(low, T0 + 10 * HOUR);
@@ -112,6 +113,15 @@ ok(near(played.needs.fun, Math.min(100, low.needs.fun + 25)), 'гра дає +25
 var patted = P.pet(low, T0 + 10 * HOUR);
 ok(patted.needs.fun > low.needs.fun, 'погладжування піднімає веселість');
 ok(near(patted.needs.fun, Math.min(100, low.needs.fun + 8)), 'погладжування дає трохи веселості');
+
+var rested = P.sleep(low, T0 + 10 * HOUR);
+ok(rested.needs.energy > low.needs.energy, 'сон піднімає енергію');
+ok(near(rested.needs.energy, Math.min(100, low.needs.energy + P.SLEEP_RAISE)),
+   'сон дає +' + P.SLEEP_RAISE + ' енергії');
+ok(rested.needs.hunger === low.needs.hunger && rested.needs.fun === low.needs.fun,
+   'сон не чіпає ситість і веселість');
+ok(P.sleep(P.create(T0), T0 + 2 * HOUR).needs.energy === 100,
+   'сон після 2 год: енергія повна і не вище 100');
 
 /* Дія спочатку враховує спад до свого моменту, потім додає. */
 var pattedLater = P.pet(s0, T0 + 2 * HOUR);
@@ -132,6 +142,17 @@ ok(fun20.needs.fun === 100, 'багато ігор і погладжувань �
 /* Дії тримають у межах і знизу: нульова енергія не стає відʼємною від спаду. */
 var sleepy = P.advance(P.create(T0), T0 + 40 * HOUR);
 NEEDS.forEach(function (k) { ok(sleepy.needs[k] >= 0, k + ' не нижче 0 при довгому спаді'); });
+
+/* Виснажений питомець спить сам: за відсутності енергія частково повертається. */
+ok(sleepy.needs.energy > 0, 'виснажений за 40 год частково виспався сам');
+ok(near(sleepy.needs.energy, (40 - 100 / P.DECAY_PER_HOUR.energy) * P.SLEEP_RECOVER_PER_HOUR),
+   'самостійний сон відновлює енергію за графіком');
+var napped = P.advance(craft(20, 20, 0), T0 + 5 * HOUR);
+ok(near(napped.needs.energy, 5 * P.SLEEP_RECOVER_PER_HOUR),
+   'спить з нуля: +' + P.SLEEP_RECOVER_PER_HOUR + ' на годину');
+var veryLong = P.advance(P.create(T0), T0 + 30 * 24 * HOUR);
+ok(veryLong.needs.energy === P.SLEEP_MAX,
+   'за довгої відсутності висплюється лише до SLEEP_MAX, не до повної');
 
 /* ---------- 4. visit ---------- */
 var v0 = P.visit(P.create(T0), T0);
@@ -154,7 +175,7 @@ ok(P.mood(craft(0, 0, 0), T0) === 'sad', 'нульові потреби без �
 
 /* Настрій погіршується з часом без догляду. */
 var noCare = P.advance(P.create(T0), T0 + 26 * HOUR);
-ok(MOODS.indexOf(P.mood(noCare, T0 + 26 * HOUR)) >= 0, 'настрій після 26 год — валідний');
+ok(P.mood(noCare, T0 + 26 * HOUR) === 'missing', 'після 26 год без догляду — missing');
 
 /* ---------- 6. сумування і повернення ---------- */
 var m5 = P.advance(v0, T0 + 5 * MIN);
@@ -177,6 +198,37 @@ ok(P.mood(day, T0 + 8 * HOUR) !== 'missing', 'повернення знімає 
 day = P.feed(day, T0 + 8 * HOUR);
 day = P.play(day, T0 + 8 * HOUR);
 ok(P.mood(day, T0 + 8 * HOUR) === 'happy', 'нагодований і розважений — знову happy');
+
+/* Кілька діб догляду: годують, грають, кладуть спати — питомець happy. */
+var buddy = P.create(T0);
+for (i = 1; i <= 9; i++) {
+  var day3 = T0 + i * 8 * HOUR;
+  buddy = P.visit(buddy, day3);
+  buddy = P.feed(buddy, day3);
+  buddy = P.feed(buddy, day3);
+  buddy = P.play(buddy, day3);
+  buddy = P.play(buddy, day3);
+  buddy = P.sleep(buddy, day3);
+}
+NEEDS.forEach(function (k) { ok(buddy.needs[k] === 100, 'добрий день тримає ' + k + ' повним'); });
+ok(P.mood(buddy, T0 + 72 * HOUR) === 'happy', 'після трьох діб догляду — happy');
+
+/* Ті самі 3 доби без догляду: не happy, а missing, і енергія лише часткова. */
+var lonely = P.advance(P.create(T0), T0 + 72 * HOUR);
+ok(P.mood(lonely, T0 + 72 * HOUR) === 'missing', 'три доби без уваги — missing');
+ok(lonely.needs.energy === P.SLEEP_MAX, 'без догляду енергія висплюється лише частково');
+
+/* Повернення після трьох діб: догляд зі сном піднімає назад у happy. */
+var home = T0 + 72 * HOUR;
+var revived = P.visit(lonely, home);
+revived = P.feed(revived, home);
+revived = P.feed(revived, home);
+revived = P.feed(revived, home);
+revived = P.play(revived, home);
+revived = P.play(revived, home);
+revived = P.play(revived, home);
+revived = P.sleep(revived, home);
+ok(P.mood(revived, home) === 'happy', 'повернення, годування, гра і сон — знову happy');
 
 /* ---------- 7. серіалізація і перезавантаження ---------- */
 var st = P.feed(P.advance(P.create(T0), T0 + 2 * HOUR), T0 + 2 * HOUR);
@@ -204,6 +256,42 @@ NEEDS.forEach(function (k) {
 });
 ok(P.mood(month, T0 + 30 * 24 * HOUR) === 'missing', 'місяць без повернень — missing');
 
+/* ---------- 7a. годинник був попереду ---------- */
+var ahead = craft(80, 80, 80);
+ahead.lastUpdate = T0 + 365 * 24 * HOUR;
+ahead.lastVisit = T0 + 365 * 24 * HOUR;
+var aheadTxt = P.serialize(ahead);
+var thawed = P.deserialize(aheadTxt, T0);
+ok(thawed.lastUpdate === T0 && thawed.lastVisit === T0,
+   'мітки з майбутнього обрізаються до зараз');
+ok(thawed.needs.hunger === 80 && thawed.needs.fun === 80 && thawed.needs.energy === 80,
+   'обрізання міток не губить потреби');
+ok(P.advance(ahead, T0).lastUpdate === T0, 'advance підтягує майбутню мітку до зараз');
+var goneAhead = P.advance(thawed, T0 + 48 * HOUR);
+ok(goneAhead.needs.hunger < 80, 'після обрізання спад знову рахується');
+ok(P.mood(goneAhead, T0 + 48 * HOUR) === 'missing',
+   '48 год без уваги — missing, а не заморожений happy');
+
+/* ---------- 7b. колір та імʼя ---------- */
+var ugly = craft(50, 50, 50);
+ugly.color = 'red;background:url(x)';
+ok(P.deserialize(P.serialize(ugly), T0).color === P.create(0).color,
+   'колір мимо формату #rrggbb замінюється на типовий');
+var blank = craft(50, 50, 50);
+blank.name = '   ';
+ok(P.deserialize(P.serialize(blank), T0).name === P.create(0).name,
+   'порожнє імʼя замінюється на типове');
+var lengthy = craft(50, 50, 50);
+lengthy.name = 'Buddy-with-a-very-long-name-2017';
+ok(P.deserialize(P.serialize(lengthy), T0).name === P.create(0).name,
+   'задовге імʼя замінюється на типове');
+var custom = craft(50, 50, 50);
+custom.name = 'Buddy-2';
+custom.color = '#7A4FE0';
+var customRt = P.deserialize(P.serialize(custom), T0);
+ok(customRt.name === 'Buddy-2', 'валідне імʼя переживає збереження');
+ok(customRt.color === '#7a4fe0', 'валідний колір нормалізується до малих літер');
+
 /* ---------- 8. биті дані ---------- */
 var BAD = [
   undefined,
@@ -218,7 +306,8 @@ var BAD = [
   '{}',
   '{"needs":{"hunger":1,"fun":1,"energy":1}}',
   '{"needs":[1,2,3],"lastUpdate":0,"lastVisit":0}',
-  '{"version":999,"skin":"monster","needs":{"hunger":50,"fun":50,"energy":50},"lastUpdate":' + T0 + ',"lastVisit":' + T0 + '}'
+  '{"version":999,"skin":"monster","needs":{"hunger":50,"fun":50,"energy":50},"lastUpdate":' + T0 + ',"lastVisit":' + T0 + '}',
+  '{"skin":"monster","color":"#7a4fe0","name":"Buddy","needs":{"hunger":50,"fun":50,"energy":50},"lastUpdate":' + T0 + ',"lastVisit":' + T0 + '}'
 ];
 BAD.forEach(function (raw, n) {
   var st2 = null;
@@ -232,6 +321,16 @@ BAD.forEach(function (raw, n) {
 deepEq(P.deserialize(null, T0), P.create(T0), 'порожнє сховище = початковий стан');
 deepEq(P.deserialize('{oops', T0), P.create(T0), 'битий JSON = початковий стан');
 deepEq(P.deserialize('{"version":999}', T0), P.create(T0), 'невідома версія = початковий стан');
+deepEq(P.deserialize('{"skin":"monster","color":"#7a4fe0","name":"Buddy","needs":{"hunger":50,"fun":50,"energy":50},"lastUpdate":' + T0 + ',"lastVisit":' + T0 + '}', T0),
+       P.create(T0), 'стан без поля version вважається битим');
+var alien = craft(50, 50, 50);
+alien.version = 999;
+deepEq(P.deserialize(P.serialize(alien), T0), P.create(T0),
+       'повний стан з версією 999 = початковий стан');
+ok(P.serialize(null) === null, 'serialize сміття дає null, а не стан із часом 0');
+ok(P.serialize({ needs: 'x' }) === null, 'serialize невалідного обʼєкта дає null');
+deepEq(P.deserialize(P.serialize(undefined), T0), P.create(T0),
+       'збережене сміття читається як початковий стан');
 
 /* ---------- 9. чистота ---------- */
 var orig = P.create(T0);
@@ -240,11 +339,17 @@ P.advance(orig, T0 + 5 * HOUR);
 P.feed(orig, T0 + 5 * HOUR);
 P.play(orig, T0 + 5 * HOUR);
 P.pet(orig, T0 + 5 * HOUR);
+P.sleep(orig, T0 + 5 * HOUR);
 P.visit(orig, T0 + 5 * HOUR);
 P.mood(orig, T0 + 5 * HOUR);
 P.serialize(orig);
 P.deserialize(P.serialize(orig), T0);
 ok(JSON.stringify(orig) === snap, 'жодна функція не мутує вхідний стан');
+var skewed = craft(80, 80, 80);
+skewed.lastUpdate = T0 + 24 * HOUR;
+var skewedSnap = JSON.stringify(skewed);
+P.advance(skewed, T0);
+ok(JSON.stringify(skewed) === skewedSnap, 'обрізання майбутньої мітки не мутує вхід');
 ok(P.advance(orig, T0) !== orig, 'advance повертає новий обʼєкт');
 ok(P.feed(orig, T0).needs !== orig.needs, 'результат не ділить обʼєкт потреб з входом');
 
