@@ -145,7 +145,7 @@ function craftPet(hunger, fun, energy, sinceVisit, T) {
 
 /* ---------- 0. експорт і тексти ---------- */
 ['init', 'getState', 'hasPet', 'isOnboarding', 'act', 'setPetSkin', 'setPetName',
- 'refresh', 'normalizeName', 'validColor', 'moodText', 'buildState'].forEach(function (k) {
+ 'onResume', 'isWelcoming', 'refresh', 'normalizeName', 'validColor', 'moodText', 'buildState'].forEach(function (k) {
   ok(typeof PetUI[k] === 'function', 'експортовано функцію ' + k);
 });
 ok(PetUI.TEXT && PetUI.TEXT.ru && PetUI.TEXT.uk, 'тексти обох мов');
@@ -449,6 +449,85 @@ try {
 } catch (e) { threw = true; }
 ok(threw === false, 'без DOM-елементів init не кидає винятків');
 ok(PetUI.isOnboarding() === false, 'без DOM усе спокійно');
+
+/* ---------- 11. виправлення за ревʼю A2 ---------- */
+
+/* Перший вибір підставляє раніше обраний скін (наявні користувачі). */
+var envS = mkEnv(T0);
+var skS = addSkinBtn(envS, 'skS-cat', 'cat');
+PetUI.init({
+  getElementById: envS.getElementById,
+  querySelectorAll: envS.querySelectorAll,
+  storage: envS.storage,
+  now: envS.now,
+  setInterval: envS.setInterval,
+  clearInterval: envS.clearInterval,
+  setTimeout: envS.setTimeout,
+  clearTimeout: envS.clearTimeout,
+  lang: function () { return envS.langV; },
+  initialSkin: function () { return 'cat'; },
+  onPetSaved: function (st) { envS.saved.push(st); },
+  onCare: function (kind) { envS.cared.push(kind); },
+  say: function (t) { envS.sayCalls.push(t); }
+});
+ok(skS.attrs['aria-pressed'] === 'true', 'скін з налаштувань підсвічений одразу');
+setName(envS, 'Барсик');
+createPet(envS);
+ok(petRaw(envS).skin === 'cat', 'підставлений скін зберігається без кліку по ньому');
+
+/* Прихід дитини = візит (не лише догляд), але не частіше ніж раз на 5 хв. */
+var envA = mkEnv(T0);
+envA.storage.m['aiBuddyPet'] = P.serialize(craftPet(80, 80, 80, 2 * HOUR, T0));
+boot(envA);
+ok(PetUI.getState().lastVisit === T0, 'прихід без догляду зараховується як візит');
+ok(envA.storage.writes === 1, 'візит при приході пишеться один раз');
+ok(envA.els['petMood'].attrs['data-mood'] !== 'missing', 'дві години без догляду — ще не missing');
+
+var envB = mkEnv(T0);
+envB.storage.m['aiBuddyPet'] = P.serialize(craftPet(80, 80, 80, MIN, T0));
+boot(envB);
+ok(envB.storage.writes === 0, 'часті перезавантаження не пишуть сховище (менше 5 хв)');
+
+/* Повернення у видиму вкладку без перезавантаження (PWA/кіоск). */
+var envR = mkEnv(T0);
+envR.storage.m['aiBuddyPet'] = P.serialize(craftPet(80, 80, 80, 2 * HOUR, T0));
+boot(envR);
+envR.T += 3 * HOUR;
+PetUI.onResume();
+ok(PetUI.getState().lastVisit === envR.T, 'повернення у вкладку оновлює мітку візиту');
+ok(envR.storage.writes === 2, 'повернення у вкладку пише візит');
+ok(envR.liveTimeouts().length === 0, 'без сумування повернення не планує зустріч');
+
+var envR2 = mkEnv(T0);
+envR2.storage.m['aiBuddyPet'] = P.serialize(craftPet(80, 80, 80, 9 * HOUR, T0));
+boot(envR2);
+ok(PetUI.isWelcoming() === true, 'isWelcoming бачить заплановану зустріч');
+PetUI.onResume();
+ok(envR2.liveTimeouts().length === 1, 'повернення не планує другу зустріч');
+var liveR2 = envR2.liveTimeouts();
+liveR2[0].fn();
+liveR2[0].dead = true;
+ok(PetUI.isWelcoming() === false, 'після зустрічі isWelcoming скидається');
+ok(/Вот и ты|Ось і ти/.test(envR2.sayCalls.join(' ')), 'зустріч після повернення озвучена');
+
+/* Редагування не звучить як нове народження. */
+var envN = mkEnv(T0);
+envN.storage.m['aiBuddyPet'] = P.serialize(craftPet(70, 70, 70, 0, T0));
+boot(envN);
+clickRow(envN, envN.el('petEdit'));
+setName(envN, 'Нове імʼя');
+createPet(envN);
+ok(envN.sayCalls.length === 0, 'повторний вибір не каже «тепер ми друзі»');
+ok(petRaw(envN).name === 'Нове імʼя', 'редагування все ж зберігає нове імʼя');
+
+/* Назви кольорів у aria-label кнопок палітри. */
+var envC = mkEnv(T0);
+var swC = addColorBtn(envC, 'swC-violet', '#7a4fe0');
+boot(envC);
+ok(swC.attrs['aria-label'] === 'Фиолетовый', 'кнопка кольору має назву (ru)');
+envC.langV = 'uk';
+PetUI.refresh();
+ok(swC.attrs['aria-label'] === 'Фіолетовий', 'назви кольорів перекладаються (uk)');
 
 /* ---------- підсумок ---------- */
 if (fails > 0) {

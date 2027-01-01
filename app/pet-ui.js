@@ -16,10 +16,12 @@
 
    Правило з ревʼю A1: таймери лише ПЕРЕМАЛЬОВУЮТЬ стан, обчислений від
    збереженого базового стану — PetState.advance(base, now). у localStorage
-   пишемо лише при створенні, зміні вибору, діях дитини і одноразово при
-   радісній зустрічі після відсутності. Тіки таймера і закриття сторінки
-   нічого не зберігають: енергія не залежить від розбиття часу (це
-   гарантують тести A1), тож наступний запуск усе відновлює зі сховища.
+   пишемо лише при створенні, зміні вибору, діях дитини, одноразово при
+   радісній зустрічі після відсутності та при приході дитини (перший показ
+   чи повернення у видиму вкладку) не частіше ніж раз на 5 хвилин —
+   візит без догляду теж візит (ревʼю A2). Тіки таймера і закриття
+   сторінки нічого не зберігають: енергія не залежить від розбиття часу
+   (це гарантують тести A1), тож наступний запуск усе відновлює зі сховища.
 
    DOM не захардкоджено: init(opts) приймає підставки (getElementById,
    querySelectorAll, storage, now, setInterval/setTimeout) — тому модуль
@@ -48,6 +50,10 @@
   var DEFAULT_COLOR = '#7a4fe0';
   var TICK_MS = 5000;      /* як часто перемальовуємо потреби/настрій */
   var WELCOME_MS = 4500;   /* скільки показуємо «сумував…» перед радісною зустріччю */
+  /* Прихід дитини (перший показ чи повернення у вкладку) зараховуємо як
+     візит не частіше, ніж раз на цей час — часті перезавантаження не
+     пишуть сховище задарма (ревʼю A2: візит без догляду теж візит). */
+  var ARRIVAL_MIN_MS = 5 * 60 * 1000;
 
   var TEXT = {
     ru: {
@@ -61,6 +67,11 @@
       mood: {
         happy: 'Радуюсь!', content: 'Мне хорошо', sad: 'Мне грустно…',
         sleepy: 'Хочу спать…', missing: 'Я так по тебе скучал…'
+      },
+      /* назви кольорів для aria-label кнопок палітри (доступність) */
+      colorNames: {
+        '#7a4fe0': 'Фиолетовый', '#ff5f9b': 'Розовый', '#3d6fd6': 'Синий',
+        '#2e8b6a': 'Зелёный', '#ff8a3d': 'Оранжевый', '#ffd166': 'Жёлтый'
       },
       welcome: 'Вот и ты! Я так рад тебя видеть!',
       born: 'Ура! Теперь мы друзья!'
@@ -76,6 +87,10 @@
       mood: {
         happy: 'Радію!', content: 'Мені добре', sad: 'Мені сумно…',
         sleepy: 'Хочу спати…', missing: 'Я так сумував і скучав за тобою…'
+      },
+      colorNames: {
+        '#7a4fe0': 'Фіолетовий', '#ff5f9b': 'Рожевий', '#3d6fd6': 'Синій',
+        '#2e8b6a': 'Зелений', '#ff8a3d': 'Помаранчевий', '#ffd166': 'Жовтий'
       },
       welcome: 'Ось і ти! Я так радий тебе бачити!',
       born: 'Ура! Тепер ми друзі!'
@@ -101,6 +116,14 @@
     catch (e) { return 'ru'; }
   }
   function txt() { return TEXT[lang()] || TEXT.ru; }
+  /* Скіна «за умовчанням» для першого вибору: застосунок підказує
+     скін, обраний у налаштуваннях раніше (ревʼю A2: наявні користувачі). */
+  function initialSkinId() {
+    try {
+      if (hooks && hooks.initialSkin) return validSkinId(hooks.initialSkin());
+    } catch (e) {}
+    return P.SKINS[0];
+  }
 
   /* ---- валідація даних від UI ---- */
   function validSkinId(id) {
@@ -236,6 +259,16 @@
     setText('petSleepLbl', L.sleep);
     setText('petEditLbl', L.edit);
     for (i = 0; i < skins.length; i++) setText(skinLabelId(skins[i]), L.skins[skins[i]]);
+    /* назви кольорів у aria-label кнопок палітри (ревʼю A2: доступність) */
+    if (onbEl && L.colorNames) {
+      var swatches = qs(onbEl, '[data-pet-color]');
+      for (i = 0; i < swatches.length; i++) {
+        var hex = String(swatches[i].getAttribute('data-pet-color') || '').toLowerCase();
+        if (L.colorNames[hex] && swatches[i].setAttribute) {
+          swatches[i].setAttribute('aria-label', L.colorNames[hex]);
+        }
+      }
+    }
   }
   function markSelection() {
     var list, i, v;
@@ -257,7 +290,8 @@
     cancelWelcome(); /* дитина вже тут: автопривітання не потрібне */
     var now = nowFn();
     var st = base ? P.advance(base, now) : P.create(now);
-    selSkin = validSkinId(st.skin);
+    /* без питомця підставляємо скін з налаштувань (наявні користувачі) */
+    selSkin = base ? validSkinId(st.skin) : initialSkinId();
     selColor = validHex(st.color);
     var inp = el('petNameInput');
     if (inp) inp.value = base ? st.name : '';
@@ -268,6 +302,8 @@
   }
 
   function onCreate() {
+    var wasNew = !base; /* «ми друзі» звучить лише при першому народженні:
+                           повторний вибір не вітає новенького (ревʼю A2) */
     var inp = el('petNameInput');
     var raw = (inp && typeof inp.value === 'string') ? inp.value : '';
     var name = normalizeName(raw);
@@ -283,7 +319,7 @@
     syncBlock();
     render(now);
     if (hooks.onPetSaved) { try { hooks.onPetSaved(st); } catch (e) {} }
-    if (hooks.say) { try { hooks.say(txt().born); } catch (e) {} }
+    if (hooks.say && wasNew) { try { hooks.say(txt().born); } catch (e) {} }
   }
 
   /* ---- догляд: кожна дія — це і повернення до питомця ---- */
@@ -320,6 +356,28 @@
       render(t);
       if (hooks.say) { try { hooks.say(txt().welcome); } catch (e) {} }
     }, WELCOME_MS);
+  }
+
+  /* ---- прихід дитини: перший показ або повернення у видиму вкладку ---- */
+  /* PET-A2 (ревʼю): сам прихід — теж візит. Розмова без догляду не рухала
+     lastVisit, тож дитина, що заходила вчора й лише балакала, за 8 годин
+     дожидалася б «сумую» просто під час гри. Якщо питомець уже сумує —
+     лишаємо радісну зустріч (maybeWelcome); інакше оновлюємо мітку візиту,
+     і не частіше ніж раз на ARRIVAL_MIN_MS — перезавантаження не пишуть
+     сховище задарма. */
+  function onArrival() {
+    if (!base) return;
+    var now = nowFn();
+    if (P.mood(base, now) === 'missing') { maybeWelcome(); return; }
+    if (now - base.lastVisit < ARRIVAL_MIN_MS) return;
+    var st = P.visit(base, now);
+    saveState(st);
+    render(now);
+  }
+  function onResume() {
+    if (!base) return;
+    render();
+    onArrival();
   }
 
   /* ---- таймер: лише перемальовує стан від базового ---- */
@@ -383,6 +441,7 @@
     opts = opts || {};
     hooks = {
       lang: opts.lang || null,
+      initialSkin: opts.initialSkin || null,
       onPetSaved: opts.onPetSaved || null,
       onCare: opts.onCare || null,
       say: opts.say || null
@@ -407,7 +466,7 @@
 
     onbEl = el('petOnboarding');
     base = readPet();
-    selSkin = P.SKINS[0];
+    selSkin = initialSkinId();
     selColor = DEFAULT_COLOR;
     if (base) {
       selSkin = validSkinId(base.skin);
@@ -415,13 +474,14 @@
     }
     syncBlock();
     localizeStatic();
+    markSelection(); /* підставлений скін одразу підсвічений */
     showOnboarding(!!base ? false : true);
     attach(onbEl, function (e) { delegate(onbEl, e); });
     var row = el('petRow');
     attach(row, function (e) { delegate(row, e); });
     render();
     startTimer();
-    if (base) maybeWelcome();
+    if (base) onArrival();
     return api;
   }
 
@@ -433,6 +493,8 @@
     act: act,
     setPetSkin: setPetSkin,
     setPetName: setPetName,
+    onResume: onResume,
+    isWelcoming: function () { return !!welcomeTimer; },
     refresh: function () { localizeStatic(); syncBlock(); render(); },
     normalizeName: normalizeName,
     validColor: validHex,

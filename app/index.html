@@ -251,18 +251,21 @@
   }
 
   /* ---------- PET-A2: перший вибір питомця ---------- */
+  /* Центруємо картку margin:auto, а не align-items:center: flex-центрування
+     обрізає верх картки, вищої за екран, і прокруткою його не дістати
+     (ревʼю A2). З margin:auto при переповненні початок картки лишається
+     зверху і overflow-y:auto працює пальцем. */
   #petOnboarding {
     position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 7;
     background: rgba(5,8,18,.9);
     display: none; touch-action: pan-y; overflow-y: auto;
-    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
-    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
   }
   #petOnboarding[data-open="1"] { display: -webkit-box; display: -webkit-flex; display: flex; }
   #petCard {
     background: #1a2240; color: #e8edff; border-radius: 20px; padding: 16px 18px 18px;
     width: 88vw; max-width: 520px; box-sizing: border-box; text-align: center;
     box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    margin: auto;
   }
   #petCard h2 { margin: 0 0 12px; font-size: 21px; }
   #petSkinGrid {
@@ -918,8 +921,10 @@
     </div>
     <div class="panel" id="settingsPanel" style="display:none">
       <h2 id="setTitle">Настройки</h2>
-      <label id="lblName">Имя компаньона</label>
-      <input type="text" id="setName" maxlength="24">
+      <!-- PET-A2 (ревʼю): імʼя друга живе лише на пристрої (aiBuddyPet) і
+           в чат/TTS не надсилається; ліміт співпадає з обмеженням питомця. -->
+      <label id="lblName">Имя друга (хранится только на устройстве)</label>
+      <input type="text" id="setName" maxlength="20">
       <label id="lblLang">Язык</label>
       <select id="setLang"><option value="ru">RU — Русский</option><option value="uk">UK — Українська</option></select>
       <label id="lblSkin" for="setSkin">Персонаж по умолчанию</label>
@@ -959,8 +964,10 @@
     name: 'Боня',
     offline: {
       greeting: {
-        ru: ['Привет! Я {name}, твой маленький друг!', 'Ура, ты пришёл! Давай играть!'],
-        uk: ['Привіт! Я {name}, твій маленький друг!', 'Ура, ти прийшов! Давай гратися!']
+        /* PET-A2 (ревʼю): без {name} — озвучений текст іде в TTS-проксі,
+           тож імʼя, яке ввела дитина, не повинно звучати в голосі. */
+        ru: ['Привет! Я твой маленький друг!', 'Ура, ты пришёл! Давай играть!'],
+        uk: ['Привіт! Я твій маленький друг!', 'Ура, ти прийшов! Давай гратися!']
       },
       pet: {
         ru: ['Хи-хи, щекотно!', 'Ой, как приятно!', 'Ещё погладь!', 'Ты самый лучший гладильщик!'],
@@ -1059,7 +1066,10 @@
 
   /* ======================= Settings (localStorage) ======================= */
   var STORE_KEY = 'aiBuddySettings';
-  var DEFAULTS = { name: PROFILE.name, lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234', skin: 'monster',
+  /* PET-A2 (ревʼю): поля «name» тут більше нема. Імʼя живе лише в стані
+     питомця (aiBuddyPet, localStorage) і в мережу не потрапляє ніколи:
+     у чат і TTS йде загальне PROFILE.name. */
+  var DEFAULTS = { lang: 'ru', proxy: '', subs: true, voice: true, pin: '1234', skin: 'monster',
     listenMode: 'ptt', customPrompt: '' };
   var settings = loadSettings();
 
@@ -1400,7 +1410,9 @@
   }
 
   function say(text, afterState) {
-    text = String(text).replace(/\{name\}/g, settings.name);
+    /* PET-A2 (ревʼю): лише загальне імʼя — цей текст іде в TTS-проксі,
+       тож імʼя, яке ввела дитина, не може опинитися в мережевому запиті. */
+    text = String(text).replace(/\{name\}/g, PROFILE.name);
     speakSeq++;
     var seq = speakSeq;
     stopAudio();
@@ -1589,6 +1601,10 @@
       if (skinPills[i].getAttribute('data-skin') === id) addClass(skinPills[i], 'active');
       else removeClass(skinPills[i], 'active');
     }
+    /* PET-A2 (ревʼю): кут hue-rotate залежить від скіна, тож колір треба
+       перераховувати при КОЖНІЙ зміні скіна — інакше тон лишається від
+       попереднього скіна аж до перезавантаження. */
+    syncFaceColor(id);
   }
   function chooseSkin(id) {
     id = validSkin(id);
@@ -1643,6 +1659,13 @@
     var rot = Math.round((hueFromHex(color) - (SKIN_HUE[validSkin(skin)] || 0) + 720) % 360);
     face.setAttribute('style', 'filter: hue-rotate(' + rot + 'deg) saturate(1.05)');
   }
+  /* Колір мордочки для заданого скіна з кольору обраного дитиною.
+     Викликається з applySkin при кожній зміні скіна; без питомця
+     мордочка лишається у рідних кольорах скіна. */
+  function syncFaceColor(skinId) {
+    var st = (window.PetUI && window.PetUI.getState) ? window.PetUI.getState() : null;
+    if (st) applyFaceColor(skinId, st.color);
+  }
 
   /* ======================= Dialogue: proxy chat with offline fallback ======================= */
   var MENU_PROMPTS = {
@@ -1672,7 +1695,9 @@
       xhrJson('POST', base + '/api/chat', {
         text: userText,
         lang: settings.lang,
-        companion_name: settings.name,
+        /* PET-A2 (ревʼю): проксі отримує лише загальне імʼя персонажа;
+           імʼя питомця, яке ввела дитина, пристрій не покидає. */
+        companion_name: PROFILE.name,
         history: chatHistory,
         custom_prompt: settings.customPrompt || ''
       }, 35000, function (status, data) {
@@ -1984,7 +2009,10 @@
   function openSettings() {
     $('pinPanel').style.display = 'none';
     $('settingsPanel').style.display = '';
-    $('setName').value = settings.name;
+    /* PET-A2 (ревʼю): поле показує імʼя питомця зі стану (localStorage),
+     а не «мережеве» імʼя з налаштувань — такого поля налаштувань більше нема. */
+    var petNow = (window.PetUI && window.PetUI.getState) ? window.PetUI.getState() : null;
+    $('setName').value = petNow ? petNow.name : PROFILE.name;
     $('setLang').value = settings.lang;
     $('setSkin').value = settings.skin;
     $('setProxy').value = settings.proxy;
@@ -2002,7 +2030,6 @@
   $('setCancel').addEventListener('click', function () { closeOverlay(); scheduleAutoResume(); });
   $('setSave').addEventListener('click', function () {
     var n = $('setName').value.replace(/^\s+|\s+$/g, '');
-    settings.name = n || DEFAULTS.name;
     settings.lang = $('setLang').value === 'uk' ? 'uk' : 'ru';
     settings.skin = validSkin($('setSkin').value);
     settings.proxy = $('setProxy').value.replace(/^\s+|\s+$/g, '');
@@ -2017,12 +2044,14 @@
       else { alert('PIN должен состоять из 4 цифр'); return; }
     }
     /* PET-A2: батьківський вибір скіна й імені не суперечить питомцю.
-       Порожнє імʼя або невідомий скін просто не змінюють питомця. */
+       Порожнє імʼя або невідомий скін просто не змінюють питомця.
+       Імʼя зберігається лише в стані питомця (localStorage) — у мережу
+       (companion_name/TTS) надсилається тільки загальне PROFILE.name. */
     if (window.PetUI && window.PetUI.hasPet && window.PetUI.hasPet()) {
       window.PetUI.setPetSkin(settings.skin);
-      window.PetUI.setPetName($('setName').value);
+      window.PetUI.setPetName(n);
       var petSaved = window.PetUI.getState();
-      if (petSaved) { settings.skin = petSaved.skin; settings.name = petSaved.name; }
+      if (petSaved) settings.skin = petSaved.skin;
     }
     saveSettings();
     applySettings();
@@ -2040,10 +2069,11 @@
   $('setReset').addEventListener('click', function () {
     var k;
     for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k)) settings[k] = DEFAULTS[k]; }
-    /* PET-A2: скидання налаштувань не чіпає вибраного дитиною питомця */
+    /* PET-A2: скидання налаштувань не чіпає вибраного дитиною питомця
+       (ні скін, ні імʼя — імʼя й так живе лише в aiBuddyPet) */
     if (window.PetUI && window.PetUI.hasPet && window.PetUI.hasPet()) {
       var petKept = window.PetUI.getState();
-      if (petKept) { settings.skin = petKept.skin; settings.name = petKept.name; }
+      if (petKept) settings.skin = petKept.skin;
     }
     saveSettings();
     applySettings();
@@ -2053,6 +2083,16 @@
   overlay.addEventListener('touchstart', stopFaceTouch);
   overlay.addEventListener('mouseup', stopFaceTouch);
   overlay.addEventListener('touchend', stopFaceTouch);
+  /* PET-A2 (ревʼю): екран вибору теж лежить усередині #stage — без цих
+     стопів тап по скіну, кольору чи полю імені діставав мордочку позаду
+     (poke/pet і озвучка «Бу!» за екраном вибору). touchmove зупиняємо,
+     щоб #stage не робив preventDefault і палець прокручував картку. */
+  var onbScreen = $('petOnboarding');
+  onbScreen.addEventListener('mousedown', stopFaceTouch);
+  onbScreen.addEventListener('touchstart', stopFaceTouch, false);
+  onbScreen.addEventListener('mouseup', stopFaceTouch);
+  onbScreen.addEventListener('touchend', stopFaceTouch, false);
+  onbScreen.addEventListener('touchmove', stopFaceTouch, false);
 
   /* ======================= Apply settings / language ======================= */
   function applySettings() {
@@ -2095,7 +2135,10 @@
   var uiPointerDown = false;
 
   function uiMustStay() {
-    return hasClass(overlay, 'show') || state === 'listening' || uiPointerDown;
+    /* PET-A2 (ревʼю): поки триває «сумував…» перед радісною зустріччю —
+       панель настрою не ховаємо, інакше її не видно в момент зустрічі. */
+    return hasClass(overlay, 'show') || state === 'listening' || uiPointerDown ||
+      !!(window.PetUI && window.PetUI.isWelcoming && window.PetUI.isWelcoming());
   }
   function hideUi() {
     uiHideTimer = null;
@@ -2125,19 +2168,26 @@
   document.addEventListener('keydown', uiActivity, false);
 
   /* ======================= Start ======================= */
-  /* PET-A2: живий питомець. Ініціюємо до applySettings, щоб скін та імʼя
-     з aiBuddySettings не суперечили вибраному дитиною питомцю. */
+  /* PET-A2: живий питомець. Ініціюємо до applySettings, щоб скін
+     з aiBuddySettings не суперечив вибраному дитиною питомцю.
+     Імʼя питомця живе лише в aiBuddyPet (localStorage): у чат і TTS
+     йде тільки загальне PROFILE.name — те, що ввела дитина,
+     пристрій не покидає (ревʼю A2). */
+  function pickerOpen() {
+    return !!(window.PetUI && window.PetUI.isOnboarding && window.PetUI.isOnboarding());
+  }
   var pet0 = null;
   if (window.PetUI) {
     window.PetUI.init({
       lang: function () { return settings.lang; },
+      /* наявні користувачі: перший вибір підставляє вже обраний скін */
+      initialSkin: function () { return settings.skin; },
       onPetSaved: function (st) {
         settings.skin = st.skin;
-        settings.name = st.name;
         saveSettings();
         addClass(body, 'has-pet');
+        /* колір мордочки перерахує syncFaceColor всередині applySkin */
         applySkin(st.skin);
-        applyFaceColor(st.skin, st.color);
       },
       onCare: function (kind) {
         var PH = {
@@ -2155,11 +2205,14 @@
     pet0 = window.PetUI.getState();
     if (pet0) {
       settings.skin = pet0.skin;
-      settings.name = pet0.name;
       addClass(body, 'has-pet');
-      applyFaceColor(pet0.skin, pet0.color);
     }
   }
+  /* PET-A2 (ревʼю): PWA/кіоск повертається без перезавантаження —
+     зустрічаємо питомця і при поверненні у видиму вкладку. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && window.PetUI && window.PetUI.onResume) window.PetUI.onResume();
+  });
   applySettings();
   setState('idle');
   frame();
@@ -2168,9 +2221,10 @@
   scheduleUiHide();
   detectProxy(function () {
     setTimeout(function () {
-      /* PET-A2: не привітаємось вголос поверх екрана першого вибору */
-      if (state === 'idle' && !(window.PetUI && window.PetUI.isOnboarding && window.PetUI.isOnboarding())) say(pick('greeting'));
-      scheduleAutoResume();
+      /* PET-A2: не привітаємось вголос і не вмикатимем мікрофон,
+         поки дитина обирає на екрані першого вибору (ревʼю A2). */
+      if (state === 'idle' && !pickerOpen()) say(pick('greeting'));
+      if (!pickerOpen()) scheduleAutoResume();
     }, 900);
   }, true);
   if (settings.listenMode === 'auto' && !SR) setTimeout(function () { showSubs(UI[settings.lang].noAuto, 5000); }, 3500);
